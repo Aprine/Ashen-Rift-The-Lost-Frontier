@@ -180,6 +180,7 @@ void AARPlayerCharacter::Dodge()
         if (!MappedDirection.IsNearlyZero(.1f)) Direction = MappedDirection.GetSafeNormal2D();
     }
     DodgeDirection = Direction.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : Direction;
+    DodgeStartLocation = GetActorLocation();
     DodgeTimeRemaining = DodgeDuration;
     NextDodgeTime = GetWorld()->GetTimeSeconds() + DodgeCooldown;
     Health->SetDamageImmunity(DodgeImmunity);
@@ -204,11 +205,15 @@ void AARPlayerCharacter::UpdateDodge(float DeltaSeconds)
     DodgeTimeRemaining -= Step;
     auto* Movement = GetCharacterMovement();
     if (!Movement->IsMovingOnGround()) DodgeDirection = FVector::ZeroVector;
-    if (DodgeDirection.IsNearlyZero()) return;
-    FHitResult Hit;
-    Movement->SafeMoveUpdatedComponent(DodgeDirection * (DodgeSpeed * Step), GetActorQuat(), true, Hit);
-    Movement->bForceNextFloorCheck = true;
-    if (Hit.IsValidBlockingHit()) DodgeDirection = FVector::ZeroVector;
+    if (!DodgeDirection.IsNearlyZero())
+    {
+        FHitResult Hit;
+        Movement->SafeMoveUpdatedComponent(DodgeDirection * (DodgeSpeed * Step), GetActorQuat(), true, Hit);
+        Movement->bForceNextFloorCheck = true;
+        if (Hit.IsValidBlockingHit()) DodgeDirection = FVector::ZeroVector;
+    }
+    if (DodgeTimeRemaining <= 0.f && FVector::DistSquared2D(DodgeStartLocation, GetActorLocation()) > 1.f)
+        if (auto* State = Run(this)) State->RecordRuinsDodge();
 }
 void AARPlayerCharacter::ShowNotice(const FString& Text)
 { Notice = Text; NoticeUntil = GetWorld()->GetTimeSeconds() + 2.5f; }
@@ -651,6 +656,7 @@ bool AARLoot::TryCollect(AARPlayerCharacter* Player)
     if (!State || State->Phase != EARRunPhase::InDungeon) return false;
     const bool bAdded = ItemID == TEXT("Gold") ? State->AddCurrency(Quantity, 0) : ItemID == TEXT("Rune") ? State->AddCurrency(0, Quantity) : Player->Inventory->TryAdd(ItemID, Quantity);
     if (!bAdded) return false;
+    if (Quantity > 0) State->RecordRuinsLoot();
     if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->PlayCue(EARFeedbackCue::Pickup, Player->GetActorLocation());
     Player->ShowNotice(FString::Printf(TEXT("Collected %d %s"), Quantity, *ItemID.ToString()));
     SetActorTickEnabled(false);
@@ -767,7 +773,7 @@ bool AARPrototypeGameMode::EnterDungeon(AARPlayerCharacter* Player, int32 Seed, 
         GeneratedWing->Prepare(Seed, Player->SelectedClass);
         if (!GeneratedWing->Build(Player, Tier)) return false;
     }
-    if (!State->BeginExpedition(Seed, Player->Inventory, Tier)) return false;
+    if (!State->BeginExpedition(Seed, Player->Inventory, Tier, GeneratedWing != nullptr)) return false;
     if (!GeneratedWing) ClearRunActors();
     if (Director) Director->Generate(Seed);
     Player->ResetCombatForRun();
@@ -786,7 +792,9 @@ bool AARPrototypeGameMode::EnterDungeon(AARPlayerCharacter* Player, int32 Seed, 
         ExpeditionSite ? ExpeditionSite->GetActorRotation().Yaw : 0;
     Player->SetActorLocationAndRotation(Entry, FRotator(0, EntryYaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
     if (Player->Controller) Player->Controller->SetControlRotation(FRotator(-15, EntryYaw, 0));
-    const FVector Supply = GeneratedWing ? Entry + FVector(0, 155, -55) :
+    const FVector RuinsSupply = State->FirstRuinsStep() == EARFirstRuinsStep::Dodge ?
+        FRotator(0, EntryYaw, 0).RotateVector(FVector(233, 154, -55)) : FVector(0, 155, -55);
+    const FVector Supply = GeneratedWing ? Entry + RuinsSupply :
         ExpeditionSite ? ExpeditionSite->GetActorTransform().TransformPosition(ExpeditionSite->SupplyOffset) : FVector(1650, 0, 55);
     auto* Potion = GetWorld()->SpawnActorDeferred<AARLoot>(AARLoot::StaticClass(), FTransform(Supply));
     if (Potion)

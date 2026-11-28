@@ -83,6 +83,7 @@ private:
     float NextDodgeTime = 0.f;
     float DodgeTimeRemaining = 0.f;
     FVector DodgeDirection = FVector::ZeroVector;
+    FVector DodgeStartLocation = FVector::ZeroVector;
     FVector ExtractLocation;
     void MoveForward(float Value);
     void MoveRight(float Value);

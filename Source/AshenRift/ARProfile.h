@@ -13,6 +13,7 @@ public:
     UPROPERTY(SaveGame, BlueprintReadOnly) int32 BankRunes = 0;
     // Tagged saves from earlier builds keep the default when this field is absent.
     UPROPERTY(SaveGame, BlueprintReadOnly) int32 HighestExpeditionTier = 1;
+    UPROPERTY(SaveGame, BlueprintReadOnly) bool bCompletedFirstRuinsGuide = false;
     UPROPERTY(SaveGame, BlueprintReadOnly) TMap<FName, int32> Stash;
     UPROPERTY(SaveGame, BlueprintReadOnly) TMap<FName, int32> TalentRanks;
 };

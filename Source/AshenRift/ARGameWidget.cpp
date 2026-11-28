@@ -43,6 +43,7 @@ namespace
     const FVector2D HudDesignSize(1280, 720);
     const FSlateRect StatusBounds(22, 20, 396, 225);
     const FSlateRect PromptBounds(22, 570, 742, 658);
+    const FSlateRect GuidedPromptBounds(22, 552, 742, 658);
     const FSlateRect FooterBounds(22, 668, 1258, 708);
     const FSlateRect BossBounds(440, 22, 1040, 98);
     const FLinearColor Gold(.86f, .67f, .36f);
@@ -171,8 +172,12 @@ void UARGameWidget::UpdateRouteGuidance(AARPlayerCharacter* P, const UARRunGameI
     RouteGuidance.Reset();
     if (const auto* Wing = FindCurrentWing(P))
     {
-        if (TrackedBranchRoom != INDEX_NONE)
-            RouteGuidance = DescribeGuidance(P, Wing->Goal(TrackedBranchRoom), Wing->Name(TrackedBranchRoom));
+        const bool bTrackGuideExit = TrackedBranchRoom == INDEX_NONE && Wing->bStandalone &&
+            State->FirstRuinsStep() == EARFirstRuinsStep::Extract;
+        const int32 TrackingRoom = bTrackGuideExit ? static_cast<int32>(EARBranchRoom::Exit) : TrackedBranchRoom;
+        if (TrackingRoom != INDEX_NONE)
+            RouteGuidance = DescribeGuidance(P, Wing->Goal(TrackingRoom),
+                bTrackGuideExit ? TEXT("蓝色撤离点") : Wing->Name(TrackingRoom));
         if (RouteGuidance.IsEmpty())
             RouteGuidance = Wing->bStandalone ? TEXT("随机遗迹 · [M] 查看本局路线图") : TEXT("随机支路 · [M] 查看本局路线图");
         else RouteGuidance += TEXT("  ·  [M] 路线图");
@@ -336,6 +341,7 @@ void UARGameWidget::BuildRoot()
     Text(Stats, TEXT(""), 13, Cyan, TEXT("HudDodge"));
     PromptPanel = Panel(RootCanvas, PromptBounds.GetTopLeft(), PromptBounds.GetSize(), FLinearColor(.018f, .027f, .041f, .82f));
     auto* PromptBody = WidgetTree->ConstructWidget<UVerticalBox>(); PromptPanel->AddChild(PromptBody);
+    Text(PromptBody, TEXT(""), 15, FLinearColor(.89f, .96f, 1.f), TEXT("HudFirstRuins"))->SetVisibility(ESlateVisibility::Collapsed);
     Text(PromptBody, TEXT(""), 15, Gold, TEXT("HudNotice"));
     Text(PromptBody, TEXT(""), 14, Cyan, TEXT("HudContext"));
     FooterPanel = Panel(RootCanvas, FooterBounds.GetTopLeft(), FooterBounds.GetSize(), Ink); FooterPanel->SetPadding(FMargin(10, 5));
@@ -397,7 +403,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.21 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.22 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -449,7 +455,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
             for (int32 Tier = 1; Tier <= UARRunGameInstance::MaxExpeditionTier; ++Tier)
                 Button(Tiers, TEXT(""), TEXT("SelectTier"), Tier, TierKeys[Tier - 1]);
             Button(Tiers, TEXT("随机出征 [E]"), TEXT("DeployRandom"));
-            Button(Tiers, TEXT("随机遗迹"), TEXT("DeployRuins"));
+            Button(Tiers, TEXT(""), TEXT("DeployRuins"), 0, TEXT("DeployRuinsLabel"));
         }
         else Button(Footer, TEXT("携带所选物品出发 [E]"), TEXT("Deploy"));
     }
@@ -557,6 +563,18 @@ void UARGameWidget::Refresh()
     {
         const FString Value = LabelText(Pair.Key);
         if (Pair.Value->GetText().ToString() != Value) Pair.Value->SetText(FText::FromString(Value));
+        if (Pair.Key == TEXT("HudFirstRuins"))
+        {
+            const auto GuideVisibility = Value.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
+            if (Pair.Value->GetVisibility() != GuideVisibility)
+            {
+                Pair.Value->SetVisibility(GuideVisibility);
+                const auto& Bounds = Value.IsEmpty() ? PromptBounds : GuidedPromptBounds;
+                auto* GuideSlot = CastChecked<UCanvasPanelSlot>(PromptPanel->Slot);
+                GuideSlot->SetPosition(Bounds.GetTopLeft());
+                GuideSlot->SetSize(Bounds.GetSize());
+            }
+        }
     }
     HealthBar->SetPercent(P->Health->CurrentHealth / P->Health->MaxHealth); ManaBar->SetPercent(P->Mana / 100);
     const bool bShowStatus = View == EARUIScreen::Game || View == EARUIScreen::Inventory || View == EARUIScreen::Shop;
@@ -607,6 +625,19 @@ FString UARGameWidget::LabelText(FName Key) const
         const float Remaining = P->DodgeCooldownRemaining();
         return Remaining > 0.f ? FString::Printf(TEXT("[Shift] 闪避  ·  冷却 %.1f 秒"), Remaining)
             : FString(TEXT("[Shift] 闪避  ·  就绪"));
+    }
+    if (Key == TEXT("HudFirstRuins") && View == EARUIScreen::Game)
+    {
+        const EARFirstRuinsStep Step = S->FirstRuinsStep();
+        if (S->Phase == EARRunPhase::Extracting)
+            return Step == EARFirstRuinsStep::Extract ? TEXT("首次出征 3/3  ·  留在传送阵内，等待撤离完成。") : FString();
+        switch (Step)
+        {
+        case EARFirstRuinsStep::Dodge: return TEXT("首次出征 1/3  ·  落地后按住 WASD 移动，再按 Shift 闪避。");
+        case EARFirstRuinsStep::Loot: return TEXT("首次出征 2/3  ·  走近入口的药水或敌人掉落，自动拾取。");
+        case EARFirstRuinsStep::Extract: return TEXT("首次出征 3/3  ·  按 M 看路线，到蓝色撤离阵内按 E。");
+        default: return FString();
+        }
     }
     if (Key == TEXT("HudNotice") || Key == TEXT("ModalNotice")) return !S->LastError.IsEmpty() ? TranslateNotice(S->LastError) : TranslateNotice(P->Notice);
     if (Key == TEXT("HudContext"))
@@ -662,6 +693,8 @@ FString UARGameWidget::LabelText(FName Key) const
         return FString::Printf(TEXT("随机出征 %d 档 · 精英 %d 名 · 敌方生命 +%d%% · 金币 +%d%% · 装备掉率 %d%%"),
             Tier, Tier - 1, 20 * (Tier - 1), ARExpedition::GoldPercent(Tier) - 100, ARExpedition::EquipmentChance(Tier));
     }
+    if (Key == TEXT("DeployRuinsLabel"))
+        return S->Profile && !S->Profile->bCompletedFirstRuinsGuide ? TEXT("随机遗迹 · 新手引导") : TEXT("随机遗迹");
     if (Key == TEXT("RuinsDifficulty"))
     {
         const int32 Tier = S->SelectedExpeditionTier();
@@ -764,6 +797,9 @@ FString UARGameWidget::LabelText(FName Key) const
     if (Key == TEXT("ResultHint"))
     {
         if (S->Phase == EARRunPhase::Settling) return TranslateNotice(S->LastError);
+        if (S->Summary.bFirstRuinsGuideCompleted)
+            return S->Summary.UnlockedTier > 0 ? FString::Printf(TEXT("首次出征已完成 · 战利品已保存 · 已解锁难度 %d 档"),
+                S->Summary.UnlockedTier) : FString(TEXT("首次出征已完成 · 战利品已保存"));
         if (S->Summary.UnlockedTier > 0) return FString::Printf(TEXT("战利品已保存 · 已解锁随机出征 %d 档"), S->Summary.UnlockedTier);
         return S->Summary.bSuccess ? TEXT("战利品已保存，可在营地准备下一次挑战。") : TEXT("仓库物品、永久天赋和已解锁的难度仍然保留。");
     }
@@ -944,7 +980,8 @@ int32 UARGameWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geomet
     const float Fit = FMath::Min(Viewport.X / HudDesignSize.X, Viewport.Y / HudDesignSize.Y);
     const FVector2D HudOrigin = (Viewport - HudDesignSize * Fit) * .5f;
     TArray<FSlateRect> Occupied;
-    const FSlateRect Panels[] = { StatusBounds, PromptBounds, FooterBounds, BossBounds };
+    const auto& VisiblePrompt = LabelText(TEXT("HudFirstRuins")).IsEmpty() ? PromptBounds : GuidedPromptBounds;
+    const FSlateRect Panels[] = { StatusBounds, VisiblePrompt, FooterBounds, BossBounds };
     for (const FSlateRect& Bounds : Panels)
     {
         const FVector2D Min = HudOrigin + Bounds.GetTopLeft() * Fit;

@@ -5,6 +5,8 @@
 UENUM(BlueprintType)
 enum class EARRunPhase : uint8 { Hub, InDungeon, Extracting, Settling, Result };
 
+enum class EARFirstRuinsStep : uint8 { None, Dodge, Loot, Extract };
+
 UENUM(BlueprintType)
 enum class EARPlayerClass : uint8 { Warrior, Mage };
 
@@ -13,6 +15,7 @@ struct FARRunSummary
 {
     GENERATED_BODY()
     UPROPERTY(BlueprintReadOnly) bool bSuccess = false;
+    UPROPERTY(BlueprintReadOnly) bool bFirstRuinsGuideCompleted = false;
     UPROPERTY(BlueprintReadOnly) int32 EarnedGold = 0;
     UPROPERTY(BlueprintReadOnly) int32 SpentGold = 0;
     UPROPERTY(BlueprintReadOnly) int32 BankedGold = 0;

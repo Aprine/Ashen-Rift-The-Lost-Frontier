@@ -16,6 +16,19 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.22 — 2026-11-29
+
+### Added
+
+- Added a first-expedition guide to Random Ruins. A completed dodge and a successful world pickup unlock the blue portal suggestion on the HUD. Both actions count in either order.
+- Completing the three objectives and saving a real portal extraction records guide completion with the loot in the existing profile. Players can still choose either exit or extract before finishing the guide. Death preserves no partial guide progress.
+- The camp labels the guided departure, and the results screen confirms completion. [First-expedition notes](Docs/28_First_Ruins_Guide.md)
+
+### Validation
+
+- Passed all 17 regression cases. Tested the full guide on Ruins seeds 9 and 28, including an interrupted portal, death and retry, a disk reload after successful extraction, and a subsequent run without the guide.
+- Windows Development Editor and Game builds, Blueprint compilation, and the seven-map WindowsNoEditor cook passed. Added three full 1920 × 1080 UE4 captures to the guide.
+
 ## 0.21 — 2026-11-29
 
 ### Added

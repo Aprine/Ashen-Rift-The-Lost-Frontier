@@ -59,7 +59,7 @@ bool UARRunGameInstance::BeginRun(int32 InSeed, UARInventoryComponent* LoadoutIn
     return BeginExpedition(InSeed, LoadoutInventory, 0);
 }
 
-bool UARRunGameInstance::BeginExpedition(int32 InSeed, UARInventoryComponent* LoadoutInventory, int32 Tier)
+bool UARRunGameInstance::BeginExpedition(int32 InSeed, UARInventoryComponent* LoadoutInventory, int32 Tier, bool bRandomRuins)
 {
     if (!bProfileLoaded || bProfileTransaction || Phase != EARRunPhase::Hub ||
         Tier < 0 || Tier > HighestExpeditionTier()) return false;
@@ -94,6 +94,9 @@ bool UARRunGameInstance::BeginExpedition(int32 InSeed, UARInventoryComponent* Lo
     RunGold = RunRunes = 0;
     GoldEarned = GoldSpent = 0;
     PendingExtractionBonus = 0;
+    bExtractionFromPortal = false;
+    bFirstRuinsGuide = bRandomRuins && !Profile->bCompletedFirstRuinsGuide;
+    bRuinsDodged = bRuinsLooted = false;
     bBossDefeated = false;
     Seed = InSeed;
     ExpeditionTier = Tier;
@@ -103,6 +106,25 @@ bool UARRunGameInstance::BeginExpedition(int32 InSeed, UARInventoryComponent* Lo
     OnChanged.Broadcast();
     return true;
 }
+EARFirstRuinsStep UARRunGameInstance::FirstRuinsStep() const
+{
+    if (!bFirstRuinsGuide || (Phase != EARRunPhase::InDungeon && Phase != EARRunPhase::Extracting))
+        return EARFirstRuinsStep::None;
+    if (!bRuinsDodged) return EARFirstRuinsStep::Dodge;
+    if (!bRuinsLooted) return EARFirstRuinsStep::Loot;
+    return EARFirstRuinsStep::Extract;
+}
+
+void UARRunGameInstance::RecordRuinsDodge()
+{
+    if (bFirstRuinsGuide && Phase == EARRunPhase::InDungeon) bRuinsDodged = true;
+}
+
+void UARRunGameInstance::RecordRuinsLoot()
+{
+    if (bFirstRuinsGuide && Phase == EARRunPhase::InDungeon) bRuinsLooted = true;
+}
+
 bool UARRunGameInstance::AddCurrency(int32 Gold, int32 Runes)
 {
     if (Phase != EARRunPhase::InDungeon || Gold < 0 || Runes < 0 ||
@@ -141,12 +163,13 @@ bool UARRunGameInstance::BeginExtraction()
 }
 bool UARRunGameInstance::BeginPortalExtraction(const AARPortal& Portal)
 {
-    return !Portal.IsSealed() && StartExtraction(Portal.BonusRunes());
+    return !Portal.IsSealed() && StartExtraction(Portal.BonusRunes(), true);
 }
-bool UARRunGameInstance::StartExtraction(int32 BonusRunes)
+bool UARRunGameInstance::StartExtraction(int32 BonusRunes, bool bFromPortal)
 {
     if (Phase != EARRunPhase::InDungeon) return false;
     PendingExtractionBonus = BonusRunes;
+    bExtractionFromPortal = bFromPortal;
     Phase = EARRunPhase::Extracting;
     OnChanged.Broadcast();
     return true;
@@ -155,6 +178,7 @@ void UARRunGameInstance::CancelExtraction()
 {
     if (Phase != EARRunPhase::Extracting) return;
     PendingExtractionBonus = 0;
+    bExtractionFromPortal = false;
     Phase = EARRunPhase::InDungeon;
     OnChanged.Broadcast();
 }
@@ -164,6 +188,8 @@ bool UARRunGameInstance::SettleRun(bool bSuccess, UARInventoryComponent* Invento
     if (!bProfileLoaded || bProfileTransaction || !IsValid(Inventory) ||
         (bSuccess && Phase != EARRunPhase::Extracting) ||
         (Phase != EARRunPhase::InDungeon && Phase != EARRunPhase::Extracting)) return false;
+    const bool bFinishedGuide = bSuccess && bExtractionFromPortal && FirstRuinsStep() == EARFirstRuinsStep::Extract;
+    bExtractionFromPortal = false;
     Phase = EARRunPhase::Settling;
     Summary.bSuccess = bSuccess;
     Summary.EarnedGold = GoldEarned;
@@ -179,6 +205,7 @@ bool UARRunGameInstance::SettleRun(bool bSuccess, UARInventoryComponent* Invento
     PendingInventory = Inventory;
     if (!bSuccess) { FinishSettlement(); return true; }
     PendingProfile = DuplicateObject<UARProfile>(Profile, this);
+    if (bFinishedGuide) PendingProfile->bCompletedFirstRuinsGuide = true;
     const int64 NewBankRunes = static_cast<int64>(Profile->BankRunes) + RunRunes + Summary.ExtractionBonusRunes;
     if (RunGold > MAX_int32 - Profile->BankGold || NewBankRunes > MAX_int32)
     {
@@ -219,6 +246,7 @@ bool UARRunGameInstance::CommitPendingSave()
         Summary.UnlockedTier = PendingProfile->HighestExpeditionTier;
         CampExpeditionTier = Summary.UnlockedTier;
     }
+    Summary.bFirstRuinsGuideCompleted = PendingProfile->bCompletedFirstRuinsGuide && !Profile->bCompletedFirstRuinsGuide;
     Profile = PendingProfile;
     PendingProfile = nullptr;
     FinishSettlement();

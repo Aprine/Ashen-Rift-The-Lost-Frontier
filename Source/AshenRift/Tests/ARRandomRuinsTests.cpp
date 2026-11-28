@@ -208,6 +208,7 @@ public:
             if (State->Phase != EARRunPhase::Result) return false;
             if (!Test.TestTrue(TEXT("Early extraction stores the carried item and unlocks tier two without a boss kill"),
                 State->Summary.bSuccess && !State->Summary.bBossDefeated && State->Summary.ExtractionBonusRunes == 0 &&
+                !State->Summary.bFirstRuinsGuideCompleted && !State->Profile->bCompletedFirstRuinsGuide &&
                 State->Profile->BankRunes == 0 && State->HighestExpeditionTier() == 2 &&
                 State->Profile->Stash.FindRef(TEXT("IronSword")) == 1)) return true;
             Player->ReturnOrRetry();

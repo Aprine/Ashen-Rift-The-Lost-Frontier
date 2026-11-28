@@ -34,7 +34,10 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Save") FString LastError;
     UPROPERTY(BlueprintAssignable) FARRunChanged OnChanged;
     UFUNCTION(BlueprintCallable, Category="Run") bool BeginRun(int32 InSeed, UARInventoryComponent* LoadoutInventory = nullptr);
-    bool BeginExpedition(int32 InSeed, UARInventoryComponent* LoadoutInventory, int32 Tier);
+    bool BeginExpedition(int32 InSeed, UARInventoryComponent* LoadoutInventory, int32 Tier, bool bRandomRuins = false);
+    EARFirstRuinsStep FirstRuinsStep() const;
+    void RecordRuinsDodge();
+    void RecordRuinsLoot();
     static constexpr int32 MaxExpeditionTier = 3;
     int32 HighestExpeditionTier() const;
     int32 SelectedExpeditionTier() const { return CampExpeditionTier; }
@@ -64,7 +67,11 @@ private:
     bool bProfileTransaction = false;
     int32 CampExpeditionTier = 1;
     int32 PendingExtractionBonus = 0;
-    bool StartExtraction(int32 BonusRunes);
+    bool bFirstRuinsGuide = false;
+    bool bRuinsDodged = false;
+    bool bRuinsLooted = false;
+    bool bExtractionFromPortal = false;
+    bool StartExtraction(int32 BonusRunes, bool bFromPortal = false);
     bool CanManageCamp(AARPlayerCharacter* Player) const;
     bool CommitPendingSave();
     void FinishSettlement();
