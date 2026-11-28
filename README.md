@@ -39,9 +39,9 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and eleven synthesised sounds.
 - **Directional dodge:** either class can evade on the ground, briefly avoid damage and cancel an attack before it hits. The HUD shows dodge availability and cooldown.
 
-![Dungeon 1 with the trader on the left and the blue extraction portal through the right doorway](Docs/Images/dungeon-1-trader-and-extraction.png)
+![The Warrior in Dungeon 1, with the shop counter and the blue extraction portal through the right doorway](Docs/Images/dungeon-1-trader-and-extraction.png)
 
-*The town and Dungeon 1 screenshots are from version 0.10.*
+*Dungeon 1 was retaken in version 0.20 at 1920 × 1080 with the HUD hidden. The town screenshot is from version 0.10.*
 
 ![Raider with axe, Hexer with staff, and Sentinel with sword and shield, from left to right](Docs/Images/kaykit-enemies-020.png)
 

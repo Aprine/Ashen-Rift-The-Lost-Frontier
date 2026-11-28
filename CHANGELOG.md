@@ -28,6 +28,7 @@ Version entries describe the implemented prototype and its recorded validation. 
 ### Documentation
 
 - Added complete in-engine screenshots of the three-enemy lineup and the Warden to the bilingual README and appearance notes.
+- Retook the Dungeon 1 screenshot at 1920 × 1080 with the current Warrior, the shop counter and the blue extraction portal in frame. Updated both README captions and the expedition notes.
 
 ### Validation
 
