@@ -49,7 +49,7 @@ bool UARFeedbackSubsystem::UsesUpdatedCombat()
 void UARFeedbackSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    for (int32 Index = 0; Index <= int32(EARFeedbackCue::Charge); ++Index)
+    for (int32 Index = 0; Index <= int32(EARFeedbackCue::WardenPunch); ++Index)
     {
         const FString Name = TEXT("S_AR_") + StaticEnum<EARFeedbackCue>()->GetNameStringByValue(Index);
         Sounds.Add(EARFeedbackCue(Index), LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/AshenRift/Audio/%s.%s"), *Name, *Name)));
@@ -229,6 +229,7 @@ bool UARCombatFeedbackComponent::PlayAction(EARCombatAction Action, float Durati
     if (UsesKayKitEnemy())
     {
         FName Clip;
+        float ContactFraction = .64f;
         switch (Action)
         {
         case EARCombatAction::Slash: Clip = TEXT("1H_Melee_Attack_Slice_Horizontal"); break;
@@ -236,12 +237,12 @@ bool UARCombatFeedbackComponent::PlayAction(EARCombatAction Action, float Durati
         case EARCombatAction::Cast: Clip = TEXT("Spellcast_Shoot"); break;
         case EARCombatAction::Heavy: Clip = TEXT("Block_Attack"); break;
         case EARCombatAction::Hurt: Clip = TEXT("Hit_A"); break;
-        case EARCombatAction::BossMelee: Clip = TEXT("2H_Melee_Attack_Slice"); break;
-        case EARCombatAction::BossArea: Clip = TEXT("2H_Melee_Attack_Chop"); break;
-        case EARCombatAction::BossElbow: Clip = TEXT("Unarmed_Melee_Attack_Punch_B"); break;
+        case EARCombatAction::BossMelee: Clip = TEXT("2H_Melee_Attack_Slice"); ContactFraction = .37f; break;
+        case EARCombatAction::BossArea: Clip = TEXT("2H_Melee_Attack_Chop"); ContactFraction = .50f; break;
+        case EARCombatAction::BossElbow: Clip = TEXT("Unarmed_Melee_Attack_Punch_B"); ContactFraction = .31f; break;
         default: return false;
         }
-        if (!PlayKayKitClip(Clip, Duration, .64f)) return false;
+        if (!PlayKayKitClip(Clip, Duration, ContactFraction)) return false;
         LastAction = Action;
         return true;
     }
@@ -259,6 +260,12 @@ bool UARCombatFeedbackComponent::PlayAction(EARCombatAction Action, float Durati
     LastAction = Action;
     return true;
 }
+void UARCombatFeedbackComponent::FinishWardenWindup()
+{
+    if (UsesKayKitEnemy())
+        if (auto* Anim = Cast<UARPreviewAnimInstance>(Body->GetAnimInstance())) Anim->SetPlayRate(1.f);
+}
+
 float UARCombatFeedbackComponent::PlayEnemyFall()
 {
     if (UsesKayKitEnemy())

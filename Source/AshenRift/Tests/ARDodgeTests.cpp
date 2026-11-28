@@ -2,6 +2,12 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "AudioMixerBlueprintLibrary.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UnrealClient.h"
 #include "HAL/PlatformTime.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -40,6 +46,9 @@ namespace
         float HealthBefore = 0.f;
         float FrozenCooldown = 0.f;
         float ImpactAt = 0.f;
+        float CaptureAt = 0.f;
+        FVector LockedWarning;
+        bool bCaptured = false;
         double ResumeAt = 0.;
         double InputDeadline = 0.;
         const double Deadline = FPlatformTime::Seconds() + 80.;
@@ -97,6 +106,8 @@ namespace
             if (!Player || !UI || !Mode || !State || !State->Profile ||
                 !State->GetProfileSlot().StartsWith(TEXT("AshenRift_Automation_"))) return false;
             const float Now = World->GetTimeSeconds();
+            const bool bCaptureWarden = !bMage && FParse::Param(FCommandLine::Get(), TEXT("ARCaptureWarden"));
+            const bool bLowLight = bCaptureWarden && FParse::Param(FCommandLine::Get(), TEXT("ARWardenLowLight"));
             const FKey Shift = bMage ? EKeys::RightShift : EKeys::LeftShift;
             switch (Step)
             {
@@ -215,6 +226,18 @@ namespace
                 FVector Near = Warden->GetActorLocation() - FVector(170, 0, 0);
                 Near.Z = Wing->Center(DodgeTestRoom(EARBranchRoom::Boss)).Z + StandingOffset.Z;
                 PlacePlayer(Player, PC, Near, 90);
+                if (bCaptureWarden)
+                {
+                    PC->SetControlRotation(FRotator(BossMove == 0 ? -43.f : -39.f, -20.f, 0));
+                    Player->CameraBoom->TargetArmLength = BossMove == 0 ? 835.f : 700.f;
+                    if (bLowLight)
+                    {
+                        Player->FollowCamera->PostProcessSettings.bOverride_AutoExposureBias = true;
+                        Player->FollowCamera->PostProcessSettings.AutoExposureBias = -2.1f;
+                    }
+                    if (BossMove == 0 && !bLowLight)
+                        UAudioMixerBlueprintLibrary::StartRecordingOutput(World, 8.f);
+                }
                 HealthBefore = Player->Health->CurrentHealth;
                 Warden->SetActorTickEnabled(true);
                 return Advance(EDodgeStep::Telegraph);
@@ -224,14 +247,55 @@ namespace
             {
                 const EARCombatAction Expected[] = { EARCombatAction::BossArea, EARCombatAction::BossMelee, EARCombatAction::BossElbow };
                 if (!(Warden->bCasting || Warden->bWindingAttack)) return false;
-                if (!Test.TestEqual(TEXT("The Warden starts the expected ground slam, sweep or elbow"),
+                const EARWardenAttack Shapes[] = { EARWardenAttack::Slam, EARWardenAttack::Sweep, EARWardenAttack::Punch };
+                if (!Test.TestEqual(TEXT("The Warden starts the expected ground slam, sweep or punch"),
                     static_cast<uint8>(Warden->Feedback->LastAction), static_cast<uint8>(Expected[BossMove]))) return true;
-                ImpactAt = Now + (BossMove == 0 ? 1.2f : .65f);
+                const auto& Shape = Warden->WarningFootprint();
+                const auto* Geometry = Warden->Telegraph->GetProcMeshSection(0);
+                if (!Test.TestTrue(TEXT("Each attack shows its own non-colliding world-space warning"),
+                    Warden->WindingAttack() == Shapes[BossMove] && Warden->Telegraph->IsVisible() && Geometry &&
+                    Geometry->ProcIndexBuffer.Num() > 15 && Warden->Telegraph->GetCollisionEnabled() == ECollisionEnabled::NoCollision &&
+                    Warden->Telegraph->GetComponentLocation().Equals(Shape.Center, .1f))) return true;
+                const FVector Flank = Shape.Forward.RotateAngleAxis(53.f, FVector::UpVector);
+                if (!Test.TestTrue(TEXT("The attack footprint honors its radius, sweep arc and punch corridor"),
+                    Shape.Contains2D(Shape.Center + Shape.Forward * (Shape.Radius - 1.f)) &&
+                    !Shape.Contains2D(Shape.Center + Shape.Forward * (Shape.Radius + 1.f)) &&
+                    Shape.Contains2D(Shape.Center + Flank * 100.f) == (BossMove != 2) &&
+                    Shape.Contains2D(Shape.Center - Shape.Forward * 100.f) == (BossMove == 0))) return true;
+                if (BossMove == 0)
+                {
+                    bool bMatchedBlast = false;
+                    for (TActorIterator<AARBlastZone> It(World); It; ++It)
+                        if (It->GetOwner() == Warden.Get())
+                            bMatchedBlast = It->GetActorLocation().Equals(Shape.Center, .1f) && It->Radius == Shape.Radius;
+                    if (!Test.TestTrue(TEXT("The red circle shares the actual blast's center and radius"), bMatchedBlast)) return true;
+                }
+                const TCHAR* Labels[] = { TEXT("砸地"), TEXT("横扫"), TEXT("近身重击") };
+                if (!Test.TestTrue(TEXT("The Chinese Boss bar labels the current attack"),
+                    UI->LabelText(TEXT("HudBoss")).Contains(Labels[BossMove]))) return true;
+                LockedWarning = Shape.Center;
+                ImpactAt = Warden->WarningImpactAt();
+                CaptureAt = FMath::Lerp(Now, ImpactAt, .48f);
+                bCaptured = false;
                 return Advance(EDodgeStep::Evade);
             }
 
             case EDodgeStep::Evade:
+                if (bCaptureWarden && !bCaptured && Now >= CaptureAt)
+                {
+                    const TCHAR* Moves[] = {TEXT("Slam"), TEXT("Sweep"), TEXT("Punch")};
+                    const FString Photo = FString::Printf(TEXT("Warden021_%s%s.png"), bLowLight ? TEXT("Dark_") : TEXT(""), Moves[BossMove]);
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / Photo, false, false);
+                    bCaptured = true;
+                }
                 if (Now < ImpactAt - .085f) return false;
+                {
+                    auto* Material = Cast<UMaterialInstanceDynamic>(Warden->Telegraph->GetMaterial(0));
+                    if (!Test.TestTrue(TEXT("The warning stays fixed and the ring advances toward impact"),
+                        Warden->WarningFootprint().Center.Equals(LockedWarning, .1f) && Material &&
+                        Material->K2_GetScalarParameterValue(TEXT("Progress")) > .65f &&
+                        Player->Health->CurrentHealth == HealthBefore)) return true;
+                }
                 Player->Dodge();
                 if (!Test.TestTrue(TEXT("The player can dodge during a real Warden telegraph"), Player->IsDodging())) return true;
                 return Advance(EDodgeStep::BossImpact);
@@ -239,6 +303,11 @@ namespace
             case EDodgeStep::BossImpact:
                 if (Now < ImpactAt + .035f || Warden->bCasting || Warden->bWindingAttack) return false;
                 if (!Test.TestEqual(TEXT("A timed dodge defeats the Warden's active hit"), Player->Health->CurrentHealth, HealthBefore)) return true;
+                if (!Test.TestTrue(TEXT("The warning disappears after impact"),
+                    !Warden->Telegraph->IsVisible() && Warden->WindingAttack() == EARWardenAttack::None)) return true;
+                if (bCaptureWarden && !bLowLight && BossMove == 2)
+                    UAudioMixerBlueprintLibrary::StopRecordingOutput(World, EAudioRecordingExportType::WavFile,
+                        TEXT("Warden021_Mix"), FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("AudioCaptures")));
                 Warden->SetActorTickEnabled(false);
                 ++BossMove;
                 return Advance(BossMove < 3 ? EDodgeStep::BossReady : EDodgeStep::Portal);

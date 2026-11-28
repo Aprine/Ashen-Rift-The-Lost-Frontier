@@ -397,7 +397,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.20 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.21 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -642,7 +642,16 @@ FString UARGameWidget::LabelText(FName Key) const
     }
     if (Key == TEXT("HudBoss"))
         for (TActorIterator<AARBoss> It(GetWorld()); It; ++It)
-            if (!It->Health->bDead) return It->bCasting ? TEXT("灰烬守望者  /  重击将至，离开红圈") : TEXT("灰烬守望者");
+            if (!It->Health->bDead)
+            {
+                switch (It->WindingAttack())
+                {
+                case EARWardenAttack::Slam: return TEXT("灰烬守望者  /  砸地，离开圆圈");
+                case EARWardenAttack::Sweep: return TEXT("灰烬守望者  /  横扫，离开扇形");
+                case EARWardenAttack::Punch: return TEXT("灰烬守望者  /  近身重击，向侧面闪避");
+                default: return TEXT("灰烬守望者");
+                }
+            }
     if (Key == TEXT("ClassWarrior")) return Mage ? TEXT("选择战士 [1]") : TEXT("✓ 战士 [1]");
     if (Key == TEXT("ClassMage")) return Mage ? TEXT("✓ 法师 [2]") : TEXT("选择法师 [2]");
     if (Key == TEXT("ClassDescription")) return FString::Printf(TEXT("%s  ·  基础生命 %.0f"), Mage ? TEXT("法师：远程法术与奥术爆发") : TEXT("战士：近战攻击与旋风斩"), P->BaseMaxHealth());
@@ -986,9 +995,9 @@ FString UARGameWidget::TranslateNotice(const FString& Message)
         {TEXT("Warrior selected: sword and Whirlwind [F]"), TEXT("已选择战士：近战攻击与旋风斩 [F]。")},
         {TEXT("Whirlwind!"), TEXT("旋风斩！")},
         {TEXT("Arcane impact"), TEXT("奥术命中！")},
-        {TEXT("WARDEN SLAM - leave the red circle!"), TEXT("守望者即将重击，请离开红色预警圈！")},
-        {TEXT("WARDEN SWEEP - back out of reach!"), TEXT("守望者即将横扫，请拉开距离！")},
-        {TEXT("WARDEN ELBOW - back out of reach!"), TEXT("守望者即将近身重击，请拉开距离！")},
+        {TEXT("WARDEN SLAM - leave the red circle!"), TEXT("守望者即将砸地，请离开红色预警圈！")},
+        {TEXT("WARDEN SWEEP - leave the gold fan!"), TEXT("守望者即将横扫，请离开金色扇形！")},
+        {TEXT("WARDEN PUNCH - sidestep the purple lane!"), TEXT("守望者即将近身重击，请向紫色区域两侧闪避！")},
         {TEXT("Purchase complete"), TEXT("购买成功。")},
         {TEXT("Cannot buy: check gold, stock or inventory space"), TEXT("无法购买：请检查金币、商店库存和背包空间。")},
         {TEXT("Equipment updated"), TEXT("装备已更新。")},

@@ -16,6 +16,19 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.21 — 2026-11-29
+
+### Added
+
+- Added three in-world warnings for the Ashen Warden. The ground slam locks a red circle to the target's position, the axe sweep marks a wide gold sector, and the close-range punch marks a narrow violet sector. Each move has its own sound and a Chinese Boss bar prompt.
+- The moving inner edge reaches the end of the warning at impact. The Warden's contact poses are timed to each move, and each melee hit checks the marked angle and radius. See the [Warden combat notes](Docs/27_Warden_Telegraphs.md).
+
+### Validation
+
+- All 16 regressions passed. Rendered Random Ruins sessions covered the three attacks with both classes, including a reduced-exposure pass and mixer recordings containing all three warning cues.
+- Windows Development Editor and Game builds, Blueprint compilation, and the seven-map WindowsNoEditor cook passed. The cook included the warning material and all three sound assets.
+- Added three 1920 × 1080 in-game captures to the Warden combat notes.
+
 ## 0.20 — 2026-11-28
 
 ### Added

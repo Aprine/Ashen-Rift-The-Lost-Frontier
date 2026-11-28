@@ -50,6 +50,7 @@ class FAREnemyVariantCommand : public IAutomationLatentCommand
     FVector ShieldReadyPosition;
     FVector StandingHips;
     FVector BossHeadBeforeDeath;
+    float HealthBeforeSweep = 0.f;
     bool UsesKayKitAppearance(const AAREnemy* Enemy, const FName MeshName) const
     {
         const auto* Mesh = Enemy->GetMesh()->SkeletalMesh;
@@ -351,6 +352,7 @@ public:
         case 82:
             if (!Boss->bWindingAttack && Now < Deadline) return false;
             Test->TestTrue(TEXT("The Warden's close attack plays a separate sweep"), Boss->bWindingAttack && IsPlayingClip(Boss.Get(), TEXT("A_2H_Melee_Attack_Slice")));
+            HealthBeforeSweep = Player->Health->CurrentHealth;
             Deadline = Now + .52f; Stage = 84; return false;
         case 84:
             if (Now < Deadline) return false;
@@ -359,6 +361,8 @@ public:
         case 85:
             if (!IsPlayingClip(Boss.Get(), TEXT("A_Unarmed_Melee_Attack_Punch_B")) && Now < Deadline) return false;
             Test->TestTrue(TEXT("The Warden alternates into the close-range punch"), Boss->bWindingAttack && IsPlayingClip(Boss.Get(), TEXT("A_Unarmed_Melee_Attack_Punch_B")));
+            Test->TestEqual(TEXT("Standing inside the sweep at impact deals boss damage once"),
+                Player->Health->CurrentHealth, HealthBeforeSweep - Boss->Damage);
             Deadline = Now + .38f; Stage = 86; return false;
         case 86:
             if (Now < Deadline) return false;
@@ -376,6 +380,7 @@ public:
             Test->TestTrue(TEXT("Defeating the Warden plays its own collapse"),
                 Boss.IsValid() && !Boss->GetActorEnableCollision() && IsPlayingClip(Boss.Get(), TEXT("A_Death_A")));
             Test->TestTrue(TEXT("The boss-defeated flag is set immediately"), State->bBossDefeated);
+            Test->TestFalse(TEXT("Death clears the Warden's active warning immediately"), Boss->Telegraph->IsVisible());
             Player->SetActorLocation(Player->GetActorLocation() - FVector(145.f, 0.f, 0.f));
             Deadline = Now + .73f; Stage = 88; return false;
         }

@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "ARPrototype.h"
+#include "ARWardenTelegraph.h"
 #include "ARProgression.generated.h"
 
 class USphereComponent;
@@ -38,6 +39,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Delay = 1.2f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Damage = 25;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bHurtsPlayer = true;
+    bool bShowDefaultWarning = true;
 private:
     float ResolveAt = 0;
     bool bResolved = false;
@@ -51,12 +53,24 @@ public:
     AARBoss();
     virtual void Tick(float DeltaSeconds) override;
     UPROPERTY(BlueprintReadOnly) bool bCasting = false;
+    UPROPERTY(VisibleAnywhere) UARWardenTelegraph* Telegraph;
+    EARWardenAttack WindingAttack() const { return Attack; }
+    const FARWardenFootprint& WarningFootprint() const { return Footprint; }
+    float WarningImpactAt() const { return ImpactAt; }
 protected:
     virtual void Died() override;
 private:
-    float CastEndsAt = 0;
-    float NextCastAt = 0;
-    bool bNextElbow = false;
+    void CancelAttack();
+    void ResolveMelee(AARPlayerCharacter* Player);
+    void StartAttack(EARWardenAttack Move, AARPlayerCharacter* Player, float Now);
+
+    FARWardenFootprint Footprint;
+    EARWardenAttack Attack = EARWardenAttack::None;
+    TWeakObjectPtr<AARBlastZone> Blast;
+    float WindupStartedAt = 0.f;
+    float ImpactAt = 0.f;
+    float NextCastAt = 0.f;
+    bool bNextPunch = false;
 };
 
 UCLASS()

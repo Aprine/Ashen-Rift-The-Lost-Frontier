@@ -16,7 +16,7 @@ for wav in sorted(source.glob('S_AR_*.wav')):
     task.set_editor_property('save', True)
     task.set_editor_property('replace_existing', False)
     tasks.append(task)
-assert len(list(source.glob('S_AR_*.wav'))) == 11, 'Missing generated WAV sources'
+assert len(list(source.glob('S_AR_*.wav'))) == 14, 'Missing generated WAV sources'
 if tasks:
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 for wav in source.glob('S_AR_*.wav'):

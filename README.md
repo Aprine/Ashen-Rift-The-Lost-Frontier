@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.20 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with four new enemy appearances, three Random Ruins tiers and two extraction routes
+**Version:** 0.21 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with directional Warden warnings, three Random Ruins tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -36,7 +36,8 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Persistent progression:** shared Vitality and Might talents, item storage and camp loadout preparation.
 - **Clickable Chinese UI:** main menu, camp, inventory, trader, pause and settlement screens, with keyboard shortcuts retained.
 - **Enemy appearances:** the KayKit Raider carries a bone axe, the Hexer carries a staff, and the Sentinel carries a sword and shield. The Ashen Warden has a dark hood, a crown, glowing eyes and a larger axe.
-- **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and eleven synthesised sounds.
+- **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and fourteen synthesised sounds.
+- **Warden attack warnings:** a red circle for the ground slam, a wide gold sector for the sweep, and a narrow violet sector for the punch. Each warning has its own sound and expands toward the hit. The melee attacks use the marked direction and range.
 - **Directional dodge:** either class can evade on the ground, briefly avoid damage and cancel an attack before it hits. The HUD shows dodge availability and cooldown.
 
 ![The Warrior in Dungeon 1, with the shop counter and the blue extraction portal through the right doorway](Docs/Images/dungeon-1-trader-and-extraction.png)
@@ -190,6 +191,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.21 Warden attack warnings | [Warden combat](Docs/27_Warden_Telegraphs.md) |
 | Version 0.20 enemy models, equipment and animation | [Enemy appearances](Docs/26_Enemy_Appearance.md) |
 | Version 0.19 Random Ruins difficulty and route comparison | [Random Ruins balance](Docs/25_Ruins_Balance.md) |
 | Version 0.18 directional dodge, immunity window and cooldown | [Directional dodge](Docs/24_Directional_Dodge.md) |

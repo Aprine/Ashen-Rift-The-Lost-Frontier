@@ -19,7 +19,7 @@ class UTextRenderComponent;
 class UCameraComponent;
 
 UENUM(BlueprintType)
-enum class EARFeedbackCue : uint8 { Swing, Hit, Cast, Blast, Hurt, Heal, Pickup, Extract, Death, Click, Charge };
+enum class EARFeedbackCue : uint8 { Swing, Hit, Cast, Blast, Hurt, Heal, Pickup, Extract, Death, Click, Charge, WardenSlam, WardenSweep, WardenPunch };
 UENUM(BlueprintType)
 enum class EARCombatAction : uint8 { Slash, Cast, Heavy, Hurt, Whirlwind, BossMelee, BossArea, RaiderChop, BossElbow };
 
@@ -71,6 +71,7 @@ public:
     UFUNCTION(BlueprintCallable) bool PlayAction(EARCombatAction Action, float Duration = 0);
     UFUNCTION(BlueprintCallable) void ResetFeedback();
     float PlayEnemyFall();
+    void FinishWardenWindup();
     bool UsesKayKitEnemy() const { return KayKitIdle != nullptr; }
 private:
     UPROPERTY() USkeletalMeshComponent* Body = nullptr;

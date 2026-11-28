@@ -5,6 +5,7 @@
 #include "ARCombatFeedback.h"
 #include "ARRunGameInstance.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/PointLightComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -199,6 +200,7 @@ void AARBlastZone::BeginPlay()
     Super::BeginPlay();
     ResolveAt = GetWorld()->GetTimeSeconds() + Delay;
     SetActorScale3D(FVector(Radius / 50, Radius / 50, .025f));
+    Mesh->SetVisibility(bShowDefaultWarning);
     const TCHAR* Path = bHurtsPlayer ? TEXT("/Game/AshenRift/Materials/M_Threat.M_Threat") : TEXT("/Game/AshenRift/Materials/M_Gold.M_Gold");
     if (auto* Material = LoadObject<UMaterialInterface>(nullptr, Path)) Mesh->SetMaterial(0, Material);
 }
@@ -226,6 +228,26 @@ void AARBlastZone::Tick(float DeltaSeconds)
     Destroy();
 }
 
+namespace
+{
+    const FLinearColor SlamWarning(1.f, .065f, .028f);
+    const FLinearColor SweepWarning(1.f, .38f, .025f);
+    const FLinearColor PunchWarning(.55f, .19f, 1.f);
+
+    FVector WardenWarningFloor(const ACharacter& Center, const AActor* Boss, const AActor* Player)
+    {
+        const FVector Feet = Center.GetActorLocation() - FVector(0.f, 0.f,
+            Center.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(ARWardenWarningOrigin), false, Boss);
+        Query.AddIgnoredActor(Player);
+        FHitResult Hit;
+        if (Center.GetWorld()->LineTraceSingleByChannel(Hit, Feet + FVector(0.f, 0.f, 48.f),
+            Feet - FVector(0.f, 0.f, 270.f), ECC_Visibility, Query) && Hit.ImpactNormal.Z > .55f)
+            return FVector(Feet.X, Feet.Y, Hit.ImpactPoint.Z);
+        return Feet;
+    }
+}
+
 AARBoss::AARBoss()
 {
     Health->MaxHealth = 360;
@@ -235,58 +257,118 @@ AARBoss::AARBoss()
     DetectRange = 1400;
     GetCharacterMovement()->MaxWalkSpeed = 145;
     SetActorScale3D(FVector(1.5f));
+    Telegraph = CreateDefaultSubobject<UARWardenTelegraph>(TEXT("Telegraph"));
+    Telegraph->SetupAttachment(RootComponent);
 }
+
+void AARBoss::StartAttack(EARWardenAttack Move, AARPlayerCharacter* Player, float Now)
+{
+    const bool bSlam = Move == EARWardenAttack::Slam;
+    const bool bPunch = Move == EARWardenAttack::Punch;
+    const auto* BlastDefaults = GetDefault<AARBlastZone>();
+    const float Windup = bSlam ? BlastDefaults->Delay : .65f;
+    const FLinearColor Color = bSlam ? SlamWarning : bPunch ? PunchWarning : SweepWarning;
+    const auto Action = bSlam ? EARCombatAction::BossArea : bPunch ? EARCombatAction::BossElbow : EARCombatAction::BossMelee;
+    const auto Cue = bSlam ? EARFeedbackCue::WardenSlam : bPunch ? EARFeedbackCue::WardenPunch : EARFeedbackCue::WardenSweep;
+    Footprint.Center = WardenWarningFloor(bSlam ? *static_cast<ACharacter*>(Player) : *this, this, Player);
+    Footprint.Forward = GetActorForwardVector().GetSafeNormal2D();
+    Footprint.Radius = bSlam ? BlastDefaults->Radius : bPunch ? 220.f : 250.f;
+    Footprint.HalfAngle = bSlam ? 180.f : bPunch ? 28.f : 75.f;
+    if (bSlam)
+    {
+        const FTransform Transform(Footprint.Center + FVector(0, 0, 2.f));
+        auto* Zone = GetWorld()->SpawnActorDeferred<AARBlastZone>(AARBlastZone::StaticClass(), Transform, this);
+        if (!Zone) return;
+        // The circle and the damage share this location, radius and deadline.
+        Footprint.Center = Transform.GetLocation();
+        Zone->Radius = Footprint.Radius;
+        Zone->Delay = Windup;
+        Zone->bShowDefaultWarning = !Telegraph->Show(Footprint, Color, Player);
+        UGameplayStatics::FinishSpawningActor(Zone, Transform);
+        Blast = Zone;
+        NextCastAt = Now + 4.5f;
+    }
+    else
+    {
+        Telegraph->Show(Footprint, Color, Player);
+        NextAttackAt = Now + 1.6f;
+        bNextPunch = !bNextPunch;
+    }
+
+    Attack = Move;
+    bCasting = bSlam;
+    bWindingAttack = !bSlam;
+    WindupStartedAt = Now;
+    ImpactAt = Now + Windup;
+    GetCharacterMovement()->StopMovementImmediately();
+    Feedback->PlayAction(Action, Windup);
+    if (auto* Audio = UARFeedbackSubsystem::Get(this))
+        Audio->PlayCue(Cue, GetActorLocation());
+    Player->ShowNotice(bSlam ? TEXT("WARDEN SLAM - leave the red circle!") :
+        bPunch ? TEXT("WARDEN PUNCH - sidestep the purple lane!") : TEXT("WARDEN SWEEP - leave the gold fan!"));
+}
+
+void AARBoss::CancelAttack()
+{
+    if (Blast.IsValid()) Blast->Destroy();
+    Blast.Reset();
+    Telegraph->Hide();
+    Attack = EARWardenAttack::None;
+    bCasting = bWindingAttack = false;
+}
+
+void AARBoss::ResolveMelee(AARPlayerCharacter* Player)
+{
+    const bool bPunch = Attack == EARWardenAttack::Punch;
+    const FVector Contact = Footprint.Center + Footprint.Forward * (Footprint.Radius * .7f) + FVector(0, 0, 12.f);
+    AARImpactEffect::Spawn(this, Contact, 0.f, bPunch ? PunchWarning : SweepWarning);
+    if (Footprint.Contains2D(Player->GetActorLocation()) &&
+        FMath::Abs(Player->GetActorLocation().Z - GetActorLocation().Z) < 150.f && ClearSight(Player))
+        UGameplayStatics::ApplyDamage(Player, Damage, GetController(), this, nullptr);
+}
+
 void AARBoss::Tick(float DeltaSeconds)
 {
-    // Boss has its own cadence, separate from the ordinary enemy's melee timer.
+    // The Warden owns its attack cadence independently of ordinary enemies.
     ACharacter::Tick(DeltaSeconds);
     auto* Player = Cast<AARPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
-    if (Health->bDead || !Player || !Player->CanPlay())
-    { bCasting = bWindingAttack = false; GetCharacterMovement()->StopMovementImmediately(); return; }
-    const float Now = GetWorld()->GetTimeSeconds();
-    const FVector Offset = Player->GetActorLocation() - GetActorLocation();
-    if (bCasting) { if (Now >= CastEndsAt) bCasting = false; return; }
-    if (bWindingAttack)
+    const auto* State = GetRun(this);
+    const bool bDungeon = State && State->Phase == EARRunPhase::InDungeon;
+    if (Health->bDead || !Player || !Player->CanPlay() || (bCasting && !bDungeon))
     {
-        if (Now >= HitAt)
-        {
-            bWindingAttack = false;
-            if (Offset.Size() <= 250 && ClearSight(Player)) UGameplayStatics::ApplyDamage(Player, Damage, GetController(), this, nullptr);
-        }
+        CancelAttack();
+        GetCharacterMovement()->StopMovementImmediately();
         return;
     }
+    const float Now = GetWorld()->GetTimeSeconds();
+    if (Attack != EARWardenAttack::None)
+    {
+        if (Now < ImpactAt)
+        {
+            Telegraph->SetProgress((Now - WindupStartedAt) / (ImpactAt - WindupStartedAt));
+            return;
+        }
+        if (bWindingAttack) ResolveMelee(Player);
+        Feedback->FinishWardenWindup();
+        Telegraph->Hide();
+        Attack = EARWardenAttack::None;
+        bCasting = bWindingAttack = false;
+        return;
+    }
+
     if (!CanPursue(Player)) return;
     if (!ClearSight(Player)) { Pursue(Player); return; }
+    const FVector Offset = Player->GetActorLocation() - GetActorLocation();
     SetActorRotation(FRotator(0, Offset.Rotation().Yaw, 0));
-    if (Now >= NextCastAt && Offset.Size() <= 1050)
-    {
-        GetCharacterMovement()->StopMovementImmediately();
-        const FTransform Transform(FVector(Player->GetActorLocation().X, Player->GetActorLocation().Y, 8));
-        auto* Zone = GetWorld()->SpawnActorDeferred<AARBlastZone>(AARBlastZone::StaticClass(), Transform, this);
-        if (Zone) UGameplayStatics::FinishSpawningActor(Zone, Transform);
-        bCasting = true; CastEndsAt = Now + 1.2f; NextCastAt = Now + 4.5f;
-        Feedback->PlayAction(EARCombatAction::BossArea, 1.2f);
-        if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->PlayCue(EARFeedbackCue::Charge, GetActorLocation());
-        Player->ShowNotice(TEXT("WARDEN SLAM - leave the red circle!"));
-    }
-    else if (Offset.Size() > 210) Pursue(Player);
-    else if (Now >= NextAttackAt)
-    {
-        GetCharacterMovement()->StopMovementImmediately();
-        bWindingAttack = true; HitAt = Now + .65f; NextAttackAt = Now + 1.6f;
-        const auto Action = bNextElbow ? EARCombatAction::BossElbow : EARCombatAction::BossMelee;
-        bNextElbow = !bNextElbow;
-        Feedback->PlayAction(Action, .65f);
-        if (auto* Audio = UARFeedbackSubsystem::Get(this))
-        {
-            Audio->PlayCue(EARFeedbackCue::Swing, GetActorLocation());
-            if (Audio->EnemyAnimation(Action)) Player->ShowNotice(Action == EARCombatAction::BossElbow ?
-                TEXT("WARDEN ELBOW - back out of reach!") : TEXT("WARDEN SWEEP - back out of reach!"));
-        }
-    }
+    const float Distance = Offset.Size();
+    if (bDungeon && Now >= NextCastAt && Distance <= 1050.f) StartAttack(EARWardenAttack::Slam, Player, Now);
+    else if (Distance > 210.f) Pursue(Player);
+    else if (Now >= NextAttackAt) StartAttack(bNextPunch ? EARWardenAttack::Punch : EARWardenAttack::Sweep, Player, Now);
 }
+
 void AARBoss::Died()
 {
+    CancelAttack();
     if (auto* State = GetRun(this)) { State->bBossDefeated = true; State->OnChanged.Broadcast(); }
     Super::Died();
 }

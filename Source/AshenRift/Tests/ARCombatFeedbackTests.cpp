@@ -88,10 +88,11 @@ public:
         switch (Stage)
         {
         case 0:
-            for (int32 Index = 0; Index <= int32(EARFeedbackCue::Charge); ++Index)
+            for (int32 Index = 0; Index <= int32(EARFeedbackCue::WardenPunch); ++Index)
             {
                 auto* Sound = Audio->CueAsset(EARFeedbackCue(Index));
-                Test->TestTrue(TEXT("Every cue resolves to a short imported sound"), Sound && Sound->GetDuration() > .04f && Sound->GetDuration() < 1);
+                const float Limit = Index == int32(EARFeedbackCue::WardenSlam) ? 1.2f : 1.f;
+                Test->TestTrue(TEXT("Every cue resolves to a short imported sound"), Sound && Sound->GetDuration() > .04f && Sound->GetDuration() < Limit);
             }
             for (int32 Index = 0; Index <= int32(EARCombatAction::Whirlwind); ++Index)
             {
