@@ -456,7 +456,7 @@ void AARPlayerCharacter::Tick(float DeltaSeconds)
     if (bShopOpen && (!IsValid(ActiveShop) || !ActiveShop->CanTrade(this))) { bShopOpen = false; ActiveShop = nullptr; }
     if (State && State->Phase == EARRunPhase::Extracting)
     {
-        if (Health->bDead || FVector::Dist2D(GetActorLocation(), ExtractLocation) > 250)
+        if (Health->bDead || !AARPortal::IsWithinRange(*this, ExtractLocation))
         { State->CancelExtraction(); ExtractUntil = 0; ShowNotice(TEXT("Extraction cancelled")); }
         else if (ExtractionRemaining() <= 0) State->SettleRun(true, Inventory);
     }
@@ -693,9 +693,18 @@ void AARPortal::Unseal()
     bSealed = false;
 }
 
+bool AARPortal::IsWithinRange(const AARPlayerCharacter& Player, const FVector& Center)
+{
+    const FVector Location = Player.GetActorLocation();
+    const float FootHeight = Location.Z - Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    // Keep ordinary same-floor jumps within the channel while rejecting other floors.
+    return FMath::Abs(FootHeight - Center.Z) <= 150.f &&
+        FVector::DistSquared2D(Location, Center) <= FMath::Square(250.f);
+}
+
 bool AARPortal::IsNearby(const AARPlayerCharacter* Player) const
 {
-    return FVector::DistSquared2D(Player->GetActorLocation(), GetActorLocation()) <= FMath::Square(250.f);
+    return Player && IsWithinRange(*Player, GetActorLocation());
 }
 
 FString AARPortal::Prompt() const
@@ -744,7 +753,9 @@ AAREnemy* AARPrototypeGameMode::SpawnExpeditionEnemy(TSubclassOf<AAREnemy> Class
         const bool bRuins = ExpeditionSite && IsValid(ExpeditionSite->StandaloneWing);
         const int32 DamagePercent = bRuins ? ARExpedition::RuinsDamageBonusPercent(Tier) : 10 * (Tier - 1);
         const int32 HealthPercent = bRuins ? ARExpedition::RuinsHealthBonusPercent(Tier) : 20 * (Tier - 1);
-        Enemy->Damage *= 1.f + DamagePercent / 100.f;
+        const float DamageMultiplier = 1.f + DamagePercent / 100.f;
+        Enemy->Damage *= DamageMultiplier;
+        if (auto* Warden = Cast<AARBoss>(Enemy)) Warden->SlamDamage *= DamageMultiplier;
         Enemy->Health->MaxHealth *= 1.f + HealthPercent / 100.f;
         Enemy->Health->ResetHealth();
         Enemy->GoldReward = FMath::RoundToInt(Enemy->GoldReward * ARExpedition::GoldPercent(Tier) / 100.f);

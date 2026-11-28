@@ -53,6 +53,7 @@ public:
     AARBoss();
     virtual void Tick(float DeltaSeconds) override;
     UPROPERTY(BlueprintReadOnly) bool bCasting = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat") float SlamDamage = 25.f;
     UPROPERTY(VisibleAnywhere) UARWardenTelegraph* Telegraph;
     EARWardenAttack WindingAttack() const { return Attack; }
     const FARWardenFootprint& WarningFootprint() const { return Footprint; }

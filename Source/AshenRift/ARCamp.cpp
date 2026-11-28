@@ -1,10 +1,10 @@
 #include "ARRunGameInstance.h"
 #include "ARPrototype.h"
 #include "ARProfile.h"
+#include "ARProfileStorage.h"
 #include "ARHealthComponent.h"
 #include "ARInventoryComponent.h"
 #include "AREquipmentComponent.h"
-#include "Kismet/GameplayStatics.h"
 
 bool UARRunGameInstance::CanManageCamp(AARPlayerCharacter* Player) const
 {
@@ -28,7 +28,7 @@ bool UARRunGameInstance::PurchaseTalent(FName Talent, AARPlayerCharacter* Player
     auto* Candidate = DuplicateObject<UARProfile>(Profile, this);
     Candidate->BankRunes -= Cost;
     Candidate->TalentRanks.Add(Talent, TalentRank(Talent) + 1);
-    if (!UGameplayStatics::SaveGameToSlot(Candidate, Slot, 0))
+    if (!ARProfileStorage::Write(Slot, Candidate))
     { LastError = TEXT("Could not save talent. No runes were spent; retry the purchase."); return false; }
     Profile = Candidate;
     LastError.Empty();

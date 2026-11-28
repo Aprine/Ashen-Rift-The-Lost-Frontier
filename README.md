@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.22 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with a first-expedition guide, three Random Ruins tiers and two extraction routes
+**Version:** 0.23 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with a first-expedition guide, three Random Ruins tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -34,7 +34,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Modular branch:** Preview seven interconnected rooms in Dungeon 3. The seed chooses how the rooms connect, and the dungeon assembles their doors and walkable floors on entry. The route map marks visited rooms and cleared threats and previews the elite drop and guarded storeroom reward.
 - **Classic shuffled layouts:** the previous `L_FrontierDungeon` remains playable in Classic mode. Its three editable combat-room Blueprints, Pillars, Barricade and Cross, still change order according to the seed.
 - **Equipment and economy:** weapon, armour and charm slots, drops, potions, limited shop stock and temporary damage upgrades.
-- **Persistent progression:** shared Vitality and Might talents, item storage and camp loadout preparation.
+- **Persistent progression:** shared Vitality and Might talents, item storage and camp loadout preparation. The game keeps the previous valid profile and loads it if the main file is missing or unreadable.
 - **Clickable Chinese UI:** main menu, camp, inventory, trader, pause and settlement screens, with keyboard shortcuts retained.
 - **Enemy appearances:** the KayKit Raider carries a bone axe, the Hexer carries a staff, and the Sentinel carries a sword and shield. The Ashen Warden has a dark hood, a crown, glowing eyes and a larger axe.
 - **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and fourteen synthesised sounds.
@@ -152,7 +152,7 @@ In editor Play-in-Editor sessions, Esc may stop play instead of opening the paus
 
 ## Validation
 
-The suite covers health, inventory, room seeds, progression, navigation, camp, UI, class models, animation-timed attacks, enemy moves, directional dodging, authored expeditions, the modular branch and both Random Ruins exits. The [0.19 balance notes](Docs/25_Ruins_Balance.md) record the controlled route comparison.
+The suite covers health, inventory, room seeds, progression, navigation, camp, UI, class models, animation-timed attacks, enemy moves, directional dodging, authored expeditions, the modular branch and both Random Ruins exits. Regression tests also cover profile recovery, cover at the point of casting, the Warden's tier-scaled slam and multi-floor portal checks. The [0.19 balance notes](Docs/25_Ruins_Balance.md) record the controlled route comparison.
 
 Run the existing suite after building the editor module:
 

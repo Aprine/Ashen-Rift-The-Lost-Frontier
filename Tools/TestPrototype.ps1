@@ -2,7 +2,7 @@ param(
     [string]$EngineRoot = 'D:\Epic Games\UE_4.27',
     [ValidateSet('/Game/AshenRift/Maps/L_FrontierDungeon', '/Game/AshenRift/Maps/L_RandomDungeon')]
     [string]$DungeonMap = '/Game/AshenRift/Maps/L_FrontierDungeon',
-    [ValidateSet('Core', 'Integration.RunLoop', 'Integration.Progression', 'Integration.RandomDungeon', 'Integration.Camp', 'Integration.EnemyVariants', 'Integration.UserInterface', 'Integration.CombatFeedback', 'Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide')]
+    [ValidateSet('Core', 'Integration.RunLoop', 'Integration.Progression', 'Integration.RandomDungeon', 'Integration.Camp', 'Integration.EnemyVariants', 'Integration.UserInterface', 'Integration.CombatFeedback', 'Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges')]
     [string[]]$Only = @()
 )
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $editorFile = Join-Path $EngineRoot 'Engine\Binaries\Win64\UE4Editor-Cmd.exe'
 $projectFile = Join-Path $projectRoot 'AshenRift.uproject'
 $suites = @('Core', 'Integration.RunLoop', 'Integration.Progression', 'Integration.RandomDungeon', 'Integration.Camp', 'Integration.EnemyVariants', 'Integration.UserInterface', 'Integration.CombatFeedback')
-if ($DungeonMap -like '*/L_FrontierDungeon') { $suites += @('Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide') }
+if ($DungeonMap -like '*/L_FrontierDungeon') { $suites += @('Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges') }
 if ($Only.Count -gt 0) {
     foreach ($selectedSuite in $Only) { if ($selectedSuite -notin $suites) { throw "Suite $selectedSuite is not supported on $DungeonMap" } }
     $suites = $Only
@@ -22,10 +22,10 @@ foreach ($suite in $suites) {
     $testArgs = @($projectFile)
     if ($suite -eq 'Integration.RunLoop') { $testArgs += @('/Game/AshenRift/Maps/L_FirstPlayable', '-game', '-ARTestProfile') }
     if ($suite -eq 'Integration.Progression') { $testArgs += @('/Game/AshenRift/Maps/L_Progression', '-game', '-ARTestProfile') }
-    if ($suite -in @('Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide')) {
+    if ($suite -in @('Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges')) {
         $testArgs += @('/Game/AshenRift/Maps/Map_Hub', '-game', '-ARTestProfile')
     }
-    if ($suite -in @('Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide')) { $testArgs += @('-ARExpeditionSeed=9') }
+    if ($suite -in @('Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges')) { $testArgs += @('-ARExpeditionSeed=9') }
     if ($suite -in @('Integration.RandomDungeon', 'Integration.Camp', 'Integration.EnemyVariants', 'Integration.UserInterface', 'Integration.CombatFeedback', 'Integration.TeamMap')) {
         $testArgs += @($DungeonMap, '-game', '-ARTestProfile')
     }
@@ -42,7 +42,7 @@ foreach ($suite in $suites) {
     if ($testExitCode -ne 0 -or -not (Test-Path -LiteralPath $reportFile)) { throw "Test process failed: $suite. See $logFile" }
     if ((Get-Item -LiteralPath $reportFile).LastWriteTime -lt $startedAt.AddSeconds(-2)) { throw "Stale test report: $suite" }
     $report = Get-Content -LiteralPath $reportFile -Raw | ConvertFrom-Json
-    $expected = if ($suite -eq 'Core') { 3 } else { 1 }
+    $expected = if ($suite -eq 'Core') { 4 } else { 1 }
     if ($report.failed -ne 0 -or $report.notRun -ne 0 -or $report.succeeded -ne $expected) { throw "Test assertions failed: $suite. See $reportFile" }
     Write-Output "$suite passed ($expected tests)."
 }

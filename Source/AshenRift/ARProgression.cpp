@@ -69,7 +69,8 @@ void AARPlayerCharacter::FireSpell(bool bHeavy)
     if (Mana < Cost) { ShowNotice(TEXT("Not enough mana")); return; }
     const FRotator Aim(0, !bPreviewCharacter && Controller ? Controller->GetControlRotation().Yaw : GetActorRotation().Yaw, 0);
     SetActorRotation(Aim);
-    const FTransform SpawnTransform(Aim, GetActorLocation() + Aim.Vector() * 85 + FVector(0, 0, 15));
+    // Projectile movement sweeps from the caster, including the space immediately in front of them.
+    const FTransform SpawnTransform(Aim, GetActorLocation() + FVector(0, 0, 15));
     auto* Spell = GetWorld()->SpawnActorDeferred<AARSpell>(AARSpell::StaticClass(), SpawnTransform, this, this, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
     if (!Spell) return;
     Spell->Damage = (bHeavy ? 45.f : 18.f) + TotalDamageBonus();
@@ -281,6 +282,7 @@ void AARBoss::StartAttack(EARWardenAttack Move, AARPlayerCharacter* Player, floa
         if (!Zone) return;
         // The circle and the damage share this location, radius and deadline.
         Footprint.Center = Transform.GetLocation();
+        Zone->Damage = SlamDamage;
         Zone->Radius = Footprint.Radius;
         Zone->Delay = Windup;
         Zone->bShowDefaultWarning = !Telegraph->Show(Footprint, Color, Player);

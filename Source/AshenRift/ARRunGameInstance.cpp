@@ -1,5 +1,6 @@
 #include "ARRunGameInstance.h"
 #include "ARProfile.h"
+#include "ARProfileStorage.h"
 #include "ARInventoryComponent.h"
 #include "AREquipmentComponent.h"
 #include "ARPrototype.h"
@@ -17,26 +18,16 @@ void UARRunGameInstance::Init()
     if (FParse::Param(FCommandLine::Get(), TEXT("ARTestProfile")))
         Slot = TEXT("AshenRift_Automation_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
 #endif
-    if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
+    bool bFoundSave = false;
+    bool bRecoveredBackup = false;
+    Profile = ARProfileStorage::Load(Slot, bFoundSave, bRecoveredBackup);
+    if (!Profile && bFoundSave)
     {
-        Profile = Cast<UARProfile>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
-        if (!Profile || Profile->SaveVersion != 1 || Profile->BankGold < 0 || Profile->BankRunes < 0 ||
-            Profile->HighestExpeditionTier < 1 || Profile->HighestExpeditionTier > MaxExpeditionTier)
-        {
-            Profile = nullptr;
-            LastError = TEXT("Profile load failed or unsupported version. Existing save was not overwritten.");
-            return;
-        }
-        for (const auto& Pair : Profile->Stash)
-            if (Pair.Key.IsNone() || Pair.Value <= 0) { Profile = nullptr; break; }
-        if (Profile)
-            for (const auto& Pair : Profile->TalentRanks)
-                if ((Pair.Key != TEXT("Vitality") && Pair.Key != TEXT("Might")) || Pair.Value < 0 || Pair.Value > 3)
-                { Profile = nullptr; break; }
-        if (!Profile)
-        { LastError = TEXT("Invalid stash or talents. Existing save was not overwritten."); return; }
+        LastError = TEXT("Profile load failed or unsupported version. Existing save files were not overwritten.");
+        return;
     }
-    else Profile = Cast<UARProfile>(UGameplayStatics::CreateSaveGameObject(UARProfile::StaticClass()));
+    if (!Profile) Profile = NewObject<UARProfile>(this);
+    if (bRecoveredBackup) LastError = TEXT("Recovered the previous valid profile backup.");
     bProfileLoaded = Profile != nullptr;
     CampExpeditionTier = HighestExpeditionTier();
 }
@@ -83,7 +74,7 @@ bool UARRunGameInstance::BeginExpedition(int32 InSeed, UARInventoryComponent* Lo
             if (Left == 0) Candidate->Stash.Remove(Pair.Key); else Candidate->Stash.Add(Pair.Key, Left);
         }
         // Persist the debit before entering danger. Failure leaves the entire plan and stash intact.
-        if (!UGameplayStatics::SaveGameToSlot(Candidate, Slot, 0))
+        if (!ARProfileStorage::Write(Slot, Candidate))
         { LastError = TEXT("Could not save loadout. Nothing was withdrawn; press E to retry."); return false; }
         Phase = EARRunPhase::Settling;
         Profile = Candidate;
@@ -235,7 +226,7 @@ bool UARRunGameInstance::SettleRun(bool bSuccess, UARInventoryComponent* Invento
 bool UARRunGameInstance::CommitPendingSave()
 {
     if (!PendingProfile || Phase != EARRunPhase::Settling) return false;
-    if (!UGameplayStatics::SaveGameToSlot(PendingProfile, Slot, 0))
+    if (!ARProfileStorage::Write(Slot, PendingProfile))
     {
         LastError = TEXT("Could not save extracted loot. RetrySave without starting a new run.");
         OnChanged.Broadcast();

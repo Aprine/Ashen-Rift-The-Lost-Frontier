@@ -16,6 +16,20 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.23 — 2026-11-29
+
+### Fixed
+
+- Staged and flushed permanent profile writes before replacing the main file. The game keeps the previous valid save and falls back to it if the main file is missing or invalid. Existing UE4.27 saves use the same profile format.
+- Mage projectiles sweep from the caster so nearby cover blocks both bolts and Arcane Burst.
+- The Ashen Warden's ground slam uses the same tier multiplier as its other attacks. In Random Ruins, the unmitigated slam deals 25 damage at tier 1 and 29 at tier 3.
+- Both extraction portals use the player's foot height as well as horizontal distance when starting and continuing a channel.
+
+### Validation
+
+- All 19 automated cases passed. The new profile test covers legacy saves, a blocked replacement, retry, and recovery from a truncated or missing primary file. The new gameplay test covers both Mage spells at a wall, damage at tiers 1 and 3, and starting and continuing extraction across floors.
+- The gameplay edge test also passed with rendering enabled. Windows Development Editor and Game builds and Blueprint compilation passed.
+
 ## 0.22 — 2026-11-29
 
 ### Added

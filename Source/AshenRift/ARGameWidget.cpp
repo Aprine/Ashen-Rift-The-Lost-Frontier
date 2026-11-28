@@ -403,7 +403,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.22 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.23 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -1054,7 +1054,8 @@ FString UARGameWidget::TranslateNotice(const FString& Message)
         TArray<FString> Parts; Message.ParseIntoArrayWS(Parts);
         if (Parts.Num() == 3) return FString::Printf(TEXT("获得 %s × %s"), *ItemName(FName(*Parts[2])), *Parts[1]);
     }
-    if (Message.Contains(TEXT("Profile")) || Message.Contains(TEXT("Invalid stash or talents"))) return TEXT("存档读取失败或数据不兼容，原存档未被覆盖。");
+    if (Message == TEXT("Recovered the previous valid profile backup.")) return TEXT("已从上一份有效存档恢复进度。");
+    if (Message.Contains(TEXT("Profile"))) return TEXT("存档读取失败或数据不兼容，原存档未被覆盖。");
     if (Message.Contains(TEXT("overflow"))) return TEXT("存档数值超出范围，结算已锁定。");
     if (Message.Contains(TEXT("save")) || Message.Contains(TEXT("Save"))) return TEXT("保存未完成。请重试当前操作；尚未提交的扣除不会生效。");
     if (Message.StartsWith(TEXT("Cannot deploy"))) return TEXT("无法出发：请检查携带物品、职业、空背包与容量。");

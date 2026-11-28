@@ -84,7 +84,7 @@ private:
     float DodgeTimeRemaining = 0.f;
     FVector DodgeDirection = FVector::ZeroVector;
     FVector DodgeStartLocation = FVector::ZeroVector;
-    FVector ExtractLocation;
+    FVector ExtractLocation = FVector::ZeroVector;
     void MoveForward(float Value);
     void MoveRight(float Value);
     void LookYaw(float Value);
@@ -178,6 +178,7 @@ public:
     AARPortal();
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* Mesh;
     void ConfigureDeep(UARHealthComponent* EliteHealth, int32 Tier);
+    static bool IsWithinRange(const AARPlayerCharacter& Player, const FVector& Center);
     bool IsNearby(const AARPlayerCharacter* Player) const;
     bool IsSealed() const { return bSealed; }
     float ChannelSeconds() const { return IsDeep() ? 5.f : 3.f; }
