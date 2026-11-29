@@ -1,4 +1,5 @@
 """Original short synthesized game cues, deterministic mono PCM16 WAV sources."""
+import argparse
 from pathlib import Path
 import math
 import random
@@ -11,7 +12,12 @@ rate = 22050
 lengths = dict(Swing=.22, Hit=.18, Cast=.35, Blast=.48, Hurt=.26, Heal=.55,
                Pickup=.22, Extract=.8, Death=.65, Click=.08, Charge=.5,
                WardenSlam=1.03, WardenSweep=.57, WardenPunch=.46)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--only", choices=lengths)
+selected = parser.parse_args().only
 for index, (name, length) in enumerate(lengths.items()):
+    if selected and name != selected:
+        continue
     rng = random.Random(4900 + index)
     samples = []
     phase = 0.0
@@ -42,7 +48,8 @@ for index, (name, length) in enumerate(lengths.items()):
             value = (rumble + .75 * smooth) * u ** .72 * (1 - .35 * u)
         elif name == 'WardenSweep':
             phase += 2 * math.pi * (360 + 940 * u) / rate
-            value = ((noise - smooth) * .72 + math.sin(phase) * .3) * math.sin(math.pi * u) ** 1.3
+            rise = .70 * math.sin(phase) + .18 * math.sin(1.49 * phase)
+            value = (rise + .32 * (noise - smooth)) * math.sin(math.pi * u) ** 1.15
         elif name == 'WardenPunch':
             first = math.exp(-170 * (u - .18) ** 2)
             second = math.exp(-135 * (u - .73) ** 2)

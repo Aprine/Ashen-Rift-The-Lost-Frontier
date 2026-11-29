@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.35 — 2026-11-30
+
+### Added
+
+- An original 24-second Ashen Warden battle theme fades in on engagement and fades out when the fight ends or the player breaks contact. [Boss score and warning mix](Docs/40_Warden_Battle_Audio.md)
+- The Warden's slam, sweep and punch warnings play on a dedicated centred voice and temporarily lower the battle theme and dungeon ambience. The sweep's rising tone is more prominent when other effects overlap.
+
+### Validation
+
+- The UE4.27.2 Development Editor build, Blueprint compilation and all 27 automated regressions passed.
+- At 25% effects and 65% ambience, the offline stereo mix matched all three warning waveforms in order with melee, casting and hit sounds present. The Warden test also verified disengagement, re-engagement, master mute and the return to dungeon ambience after victory.
+
 ## 0.34 — 2026-11-29
 
 ### Added

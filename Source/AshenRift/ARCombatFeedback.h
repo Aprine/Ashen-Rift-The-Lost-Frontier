@@ -14,6 +14,7 @@ class UAudioComponent;
 class USkeletalMeshComponent;
 class USkeletalMesh;
 class AAREnemy;
+class AARBoss;
 class UMaterialInterface;
 class UStaticMeshComponent;
 class UTextRenderComponent;
@@ -37,6 +38,7 @@ public:
     float GetAmbienceVolume() const { return AmbienceVolume; }
     void SetEffectsVolume(float Value);
     void SetAmbienceVolume(float Value);
+    void RefreshWardenEncounter(AARBoss& Boss, float Now);
     UFUNCTION(BlueprintCallable) bool PlayCue(EARFeedbackCue Cue, FVector Location, bool bUI = false);
     USoundBase* CueAsset(EARFeedbackCue Cue) const { return Sounds.FindRef(Cue); }
     UAnimSequence* Animation(EARCombatAction Action) const { return Animations.FindRef(Action); }
@@ -51,7 +53,7 @@ private:
     void InitializeSoundscape();
     void ShutdownSoundscape();
     void StopEffects();
-    void StopAmbience();
+    void StopSoundscape();
     bool TickSoundscape(float DeltaSeconds);
     void QueueAudioSettingsSave();
     void SaveAudioSettings();
@@ -67,16 +69,21 @@ private:
     UPROPERTY() USoundAttenuation* Attenuation = nullptr;
     UPROPERTY() USoundWave* TownAmbience = nullptr;
     UPROPERTY() USoundWave* DungeonAmbience = nullptr;
+    UPROPERTY() USoundWave* WardenScore = nullptr;
     UPROPERTY() UAudioComponent* Ambience = nullptr;
+    UPROPERTY() UAudioComponent* Score = nullptr;
     TWeakObjectPtr<UWorld> AmbienceWorld;
+    TWeakObjectPtr<AARBoss> EngagedWarden;
+    TWeakObjectPtr<UAudioComponent> WardenWarning;
     FDelegateHandle SoundscapeTick;
     FString AudioSettingsPath;
     double SaveAudioAt = 0.;
     float EffectsVolume = 1.f;
     float AmbienceVolume = .65f;
     float AmbienceGain = 0.f;
+    float ScoreGain = 0.f;
+    float WardenActiveUntil = 0.f;
     bool bAudioSettingsDirty = false;
-    bool bPlaySoundscape = true;
     TArray<TWeakObjectPtr<UAudioComponent>> Voices;
     TMap<EARFeedbackCue, double> LastCueAt;
 };

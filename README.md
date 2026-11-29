@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.34 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.35 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -40,6 +40,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Enemy appearances:** the KayKit Raider carries a bone axe, the Hexer carries a staff, and the Sentinel carries a sword and shield. The Ashen Warden has a dark hood, a crown, glowing eyes and a larger axe.
 - **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and fourteen synthesised sounds.
 - **Audio atmosphere:** the town and dungeon use distinct original stereo loops. Ambience drops during extraction. The main and pause menus save separate volume levels for ambience and for combat and interface sounds.
+- **Ashen Warden score:** an original 24-second battle theme fades in while the Warden engages the player. The theme and room ambience dip beneath his three attack warnings. The theme follows the ambience slider.
 - **Mage spell effects:** Cyan basic bolts use a short trail and contact flash. Arcane Burst uses a violet charging sigil, twin projectile trails and an expanding ring on impact.
 - **Hexer attack warning:** Amber floor chevrons mark the locked direction and stop at cover. An orange, pointed bolt with a short trail distinguishes the Hexer's shot from the Mage's spells.
 - **Ember Altar warning:** A red toothed rim marks the full danger area, a separate inner ring fills during the countdown, and the HUD shows which side of the rim the player is on.
@@ -200,6 +201,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.35 Ashen Warden battle theme | [Boss score and warning mix](Docs/40_Warden_Battle_Audio.md) |
 | Version 0.34 town and dungeon soundscapes | [Audio atmosphere and settings](Docs/39_Soundscape_and_Audio_Settings.md) |
 | Version 0.33 town supply shop | [Banked gold and preparation](Docs/38_Town_Supply_Shop.md) |
 | Version 0.32 direct blue extraction and Warden-to-gold route | [Warden route comparison](Docs/37_Ruins_Warden_Route_Comparison.md) |
@@ -242,7 +244,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 - Random Ruins assembles nine core rooms and one side room from designed modules. The deep exit always connects to the Boss room. Dungeon 3 has a seven-room generated wing. The Classic dungeon shuffles combat-room layouts along its fixed route.
 - Player contact uses clip progress and the existing range and line-of-sight checks. Enemy windups use gameplay timers aligned to their attack clips.
 - The stash has a fixed item list without item instances, random affixes, crafting or insurance.
-- The audio beds cover the town and dungeon. A dedicated Boss score, local emitters and final mixing remain future work.
+- The audio beds cover the town, dungeon and Warden fight. Local environmental emitters and final listening-based mix adjustments remain future work.
 - Navigation can briefly pause while updating, and enemies can obstruct one another.
 - The UI has been checked at 1280 × 720. Broad resolution coverage, controller navigation, performance benchmarks and final Windows packaging remain to be completed.
 
@@ -255,7 +257,7 @@ Developed as a **COMP 4900SEF Group 23** course project.
 - The starting character, movement animations and template dependencies come from Epic Games' Unreal Engine Third Person template.
 - Kuangxin contributed the town, three expedition layouts, the dedicated merchant and Boss areas and the Classic room and camp layouts. [Asset provenance and source commits](Docs/ThirdPartyAssets.md) credit the KayKit packs by Kay Lousberg and record the delivered materials.
 - byimy integrated the KayKit Warrior and Mage and contributed enemy and Boss combat animations. [Contribution and asset credits](Docs/23_Character_Combat_Integration.md)
-- The five basic combat overlay animations, fourteen synthesised sound effects and two stereo ambience loops were created for this project. The repository includes the audio sources and generation scripts.
+- The five basic combat overlay animations, fourteen synthesised sound effects, two stereo ambience loops and the Warden theme were created for this project. The repository includes the audio sources and generation scripts.
 - Diablo, Path of Exile and Hades provided design inspiration.
 
 No project-wide open-source license is currently specified.

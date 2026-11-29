@@ -121,6 +121,19 @@ bool UARFeedbackSubsystem::PlayCue(EARFeedbackCue Cue, FVector Location, bool bU
     const double* Last = LastCueAt.Find(Cue);
     if (Last && Now - *Last < .025) return false;
     LastCueAt.Add(Cue, Now);
+    const bool bWardenWarning = Cue == EARFeedbackCue::WardenSlam || Cue == EARFeedbackCue::WardenSweep ||
+        Cue == EARFeedbackCue::WardenPunch;
+    if (bWardenWarning)
+    {
+        auto* Voice = UGameplayStatics::CreateSound2D(this, Sound, EffectsVolume, 1.f, 0.f, nullptr, false, true);
+        if (!Voice) return false;
+        if (auto* Previous = WardenWarning.Get()) Previous->Stop();
+        WardenWarning = Voice;
+        Voice->SetUISound(bUI);
+        Voice->ComponentTags.Add(TEXT("AshenRiftWardenWarning"));
+        Voice->Play();
+        return true;
+    }
     Voices.RemoveAll([](const TWeakObjectPtr<UAudioComponent>& Voice) { return !Voice.IsValid() || !Voice->IsPlaying(); });
     if (Voices.Num() >= 12) { if (Voices[0].IsValid()) Voices[0]->Stop(); Voices.RemoveAt(0); }
     UAudioComponent* Voice = bUI ? UGameplayStatics::SpawnSound2D(this, Sound, .42f * EffectsVolume) :

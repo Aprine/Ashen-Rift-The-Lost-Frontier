@@ -448,7 +448,10 @@ void AARBoss::Tick(float DeltaSeconds)
     const FVector Offset = Player->GetActorLocation() - GetActorLocation();
     SetActorRotation(FRotator(0, Offset.Rotation().Yaw, 0));
     const float Distance = Offset.Size();
-    if (bDungeon && Now >= NextCastAt && Distance <= 1050.f) StartAttack(EARWardenAttack::Slam, Player, Now);
+    const bool bInSlamRange = bDungeon && Distance <= 1050.f;
+    if (bInSlamRange)
+        if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->RefreshWardenEncounter(*this, Now);
+    if (bInSlamRange && Now >= NextCastAt) StartAttack(EARWardenAttack::Slam, Player, Now);
     else if (Distance > 210.f) Pursue(Player);
     else if (Now >= NextAttackAt) StartAttack(bNextPunch ? EARWardenAttack::Punch : EARWardenAttack::Sweep, Player, Now);
 }

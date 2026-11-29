@@ -1,4 +1,5 @@
-"""Generate the original stereo soundscapes for town and the ruins."""
+"""Generate the original town, ruins and Ashen Warden stereo tracks."""
+import argparse
 import math
 import random
 import struct
@@ -63,6 +64,10 @@ def generate(name, duration, seed, is_ruins):
                 sample = hearth(t - pan * 0.006, noise * max(0, abs(noise) - 0.92)) + 0.18 * wind
             channels[channel].append(sample)
 
+    write_loop(name, channels, length, overlap, 0.055)
+
+
+def write_loop(name, channels, length, overlap, target_rms):
     # Blend the extension into the beginning, keeping the wrap from the last sample continuous.
     for channel in channels:
         for index in range(overlap):
@@ -72,15 +77,57 @@ def generate(name, duration, seed, is_ruins):
 
     peak = max(abs(value) for channel in channels for value in channel)
     rms = math.sqrt(sum(value * value for channel in channels for value in channel) / (2 * length))
-    gain = min(0.27 / peak, 0.055 / rms)
+    gain = min(0.27 / peak, target_rms / rms)
     SOURCE.mkdir(parents=True, exist_ok=True)
     with wave.open(str(SOURCE / f"S_ARAtmosphere_{name}.wav"), "wb") as output:
         output.setparams((2, 2, RATE, length, "NONE", "not compressed"))
         output.writeframes(b"".join(struct.pack("<hh", round(left * gain * 32767), round(right * gain * 32767))
                                     for left, right in zip(*channels)))
-    print(f"{name}: {duration}s, peak={peak * gain:.3f}, RMS={rms * gain:.3f}")
+    print(f"{name}: {length / RATE:g}s, peak={peak * gain:.3f}, RMS={rms * gain:.3f}")
+
+
+def generate_warden():
+    beat = 0.75
+    length = 24 * RATE
+    channels = [[0.0] * length for _ in range(2)]
+
+    def note(start, length_seconds, midi, strength, pan, percussion=False):
+        frequency = 440 * 2 ** ((midi - 69) / 12)
+        attack = 0.015 if percussion else 0.09
+        start_frame = round(start * RATE)
+        for frame in range(round(length_seconds * RATE)):
+            time = frame / RATE
+            envelope = min(time / attack, (length_seconds - time) / 0.14, 1)
+            phase = TAU * frequency * time
+            if percussion:
+                # A damped membrane, with no high noise that could mask the sweep.
+                phase += 2.6 * (1 - math.exp(-19 * time))
+                value = (math.sin(phase) + 0.12 * math.sin(phase * 1.47)) * math.exp(-9 * time)
+            else:
+                value = (0.82 * math.sin(phase) + 0.15 * math.sin(phase * 2)
+                         + 0.03 * math.sin(phase * 3)) * (0.85 + 0.15 * math.cos(TAU * 3 * time))
+            sample = strength * envelope * value
+            index = (start_frame + frame) % length
+            channels[0][index] += sample * (1 - pan)
+            channels[1][index] += sample * (1 + pan)
+
+    # Eight bars at 80 BPM. Bass and bowed intervals carry the pulse between toms.
+    for bar, (bass, upper, tension) in enumerate(((41, 57, 62), (41, 57, 60), (39, 55, 62), (39, 55, 58),
+                                                   (41, 57, 64), (41, 57, 63), (40, 56, 62), (40, 56, 61))):
+        at = bar * 4 * beat
+        for offset in (0, 1.5, 2.5):
+            note(at + offset * beat, 0.73, bass, 0.64, 0)
+        for offset, strength in ((0.08, 0.50), (0.83, 0.30), (2.12, 0.36), (2.91, 0.22)):
+            note(at + offset, 0.43, bass + 7, strength, 0.12, percussion=True)
+        note(at + 0.36, 2.10, upper, 0.20, -0.34)
+        note(at + 1.80, 1.49, tension, 0.16, 0.36)
+    write_loop("Warden", channels, length, 0, 0.060)
 
 
 if __name__ == "__main__":
-    generate("Town", 20, 490031, False)
-    generate("Ruins", 24, 490032, True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--warden-only", action="store_true")
+    if not parser.parse_args().warden_only:
+        generate("Town", 20, 490031, False)
+        generate("Ruins", 24, 490032, True)
+    generate_warden()
