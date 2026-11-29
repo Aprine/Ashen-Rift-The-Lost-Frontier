@@ -52,6 +52,9 @@ public:
     void MatchLoadoutToClass(AARPlayerCharacter* Player);
     UFUNCTION(BlueprintCallable, Category="Run") bool AddCurrency(int32 Gold, int32 Runes);
     bool BuyPotion(UARInventoryComponent* Inventory);
+    static constexpr int32 TreatmentPrice = 12;
+    static constexpr float TreatmentHealth = 40.f;
+    float BuyFieldTreatment(AARPlayerCharacter* Player);
     bool BuyPower(AARPlayerCharacter* Player);
     UFUNCTION(BlueprintCallable, Category="Run") bool BeginExtraction();
     bool BeginPortalExtraction(const AARPortal& Portal);

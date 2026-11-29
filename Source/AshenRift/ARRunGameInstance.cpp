@@ -138,6 +138,25 @@ bool UARRunGameInstance::BuyPotion(UARInventoryComponent* Inventory)
     OnChanged.Broadcast();
     return true;
 }
+float UARRunGameInstance::BuyFieldTreatment(AARPlayerCharacter* Player)
+{
+    if (Phase != EARRunPhase::InDungeon || RunGold < TreatmentPrice || !IsValid(Player) ||
+        Player->GetGameInstance() != this || Player->Health->bDead ||
+        Player->Health->CurrentHealth >= Player->Health->MaxHealth) return 0.f;
+
+    RunGold -= TreatmentPrice;
+    GoldSpent += TreatmentPrice;
+    const float Restored = Player->Health->Heal(TreatmentHealth);
+    if (Restored <= 0.f)
+    {
+        RunGold += TreatmentPrice;
+        GoldSpent -= TreatmentPrice;
+        return 0.f;
+    }
+    OnChanged.Broadcast();
+    return Restored;
+}
+
 bool UARRunGameInstance::BuyPower(AARPlayerCharacter* Player)
 {
     const int32 Price = 15;

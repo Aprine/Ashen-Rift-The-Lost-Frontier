@@ -16,6 +16,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.26 — 2026-11-29
+
+### Added
+
+- The Random Ruins infirmary has an optional one-use treatment table alongside its free potion chest. Pay 12 run gold to restore up to 40 missing health. Full health and insufficient funds leave the offer available.
+- The route map shows the price, healing limit and whether the station has been used. The HUD previews the useful healing, and settlement records the fee as run spending. [Infirmary treatment](Docs/31_Ruins_Infirmary_Treatment.md)
+
+### Validation
+
+- All 21 automated cases passed. The infirmary test covers both classes, full health, insufficient gold, floor separation, single-use payment, free potions and the saved extraction result.
+- The UE4.27.2 Development Editor build and Blueprint compilation passed. Rendered checks included the treatment prompt and route map.
+
 ## 0.25 — 2026-11-29
 
 ### Added

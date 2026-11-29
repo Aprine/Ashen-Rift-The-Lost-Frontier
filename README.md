@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.25 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.26 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -96,7 +96,7 @@ Hold a movement direction and press **Shift** to dodge. With no movement input, 
 
 In Random Ruins, take the blue portal to extract in three seconds. For a higher payout, defeat the elite to unseal the gold portal, cross the Warden's room and hold the gold portal for five seconds. The Warden can be bypassed. The route map shows whether the portal is sealed and how many bonus runes are at stake.
 
-Check **M** before taking a detour. The abandoned infirmary off the shop has two unguarded potions. The reliquary off the storeroom has two runes guarded by a Hexer. Press **E** at the chest. The map shows the reward and whether it is guarded, available or claimed. After collecting the reliquary chest, the optional Ember Altar warns for two seconds before releasing a pulse. Survive the pulse while inside the marked circle to earn one to three extra runes. A well-timed dodge can avoid the damage.
+Check **M** before taking a detour. The abandoned infirmary off the shop has two unguarded potions and a separate treatment station. Pay 12 run gold to restore up to 40 missing health once per run. The reliquary off the storeroom has two runes guarded by a Hexer. Press **E** at the chest. The map shows the reward and whether it is guarded, available or claimed. After collecting the reliquary chest, the optional Ember Altar warns for two seconds before releasing a pulse. Survive the pulse while inside the marked circle to earn one to three extra runes. A well-timed dodge can avoid the damage.
 
 The town preparation panel shows separate difficulty previews for Random Expedition and Random Ruins. Check the Ruins preview for enemy health, damage, gold and the gold portal bonus at the selected tier.
 
@@ -154,7 +154,7 @@ In editor Play-in-Editor sessions, Esc may stop play instead of opening the paus
 
 ## Validation
 
-The suite covers health, inventory, room seeds, progression, navigation, camp, UI, class models, animation-timed attacks, enemy moves, directional dodging, authored expeditions, the modular branch and both Random Ruins exits. Regression tests also cover profile recovery, cover at the point of casting, the Warden's tier-scaled slam and multi-floor portal checks. The Random Ruins regression checks side-room rewards, cover variants and navigation. The Ember Altar test checks leaving the circle, surviving, dodging, repeat claims and a lethal hit. The [0.19 balance notes](Docs/25_Ruins_Balance.md) record the controlled route comparison.
+The suite covers health, inventory, room seeds, progression, navigation, camp, UI, class models, animation-timed attacks, enemy moves, directional dodging, authored expeditions, the modular branch and both Random Ruins exits. Regression tests also cover profile recovery, cover at the point of casting, the Warden's tier-scaled slam and multi-floor portal checks. The Random Ruins regression checks side-room rewards, cover variants and navigation. The Ember Altar test checks leaving the circle, surviving, dodging, repeat claims and a lethal hit. The infirmary test covers payment, both classes, one-use limits and saving the remaining loot. The [0.19 balance notes](Docs/25_Ruins_Balance.md) record the controlled route comparison.
 
 Run the existing suite after building the editor module:
 
@@ -194,6 +194,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.26 one-use infirmary treatment | [Infirmary treatment](Docs/31_Ruins_Infirmary_Treatment.md) |
 | Version 0.25 optional Ember Altar and route comparison | [Ember Altar](Docs/30_Ruins_Ember_Altar.md) |
 | Version 0.24 Random Ruins side rooms and combat halls | [Ruins side rooms](Docs/29_Ruins_Side_Rooms.md) |
 | Version 0.22 first-expedition guide | [First expedition](Docs/28_First_Ruins_Guide.md) |

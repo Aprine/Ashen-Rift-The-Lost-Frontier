@@ -6,6 +6,7 @@
 #include "ARProgression.h"
 #include "ARPrototype.h"
 #include "ARRuinsAltar.h"
+#include "ARRuinsTreatment.h"
 #include "ARRunGameInstance.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -501,13 +502,18 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
             Altar = World->SpawnActor<AARRuinsAltar>(AARRuinsAltar::StaticClass(),
                 SideSite + FVector(-205, -280, 0), FRotator::ZeroRotator);
         }
+        else
+        {
+            Treatment = World->SpawnActor<AARRuinsTreatment>(AARRuinsTreatment::StaticClass(),
+                SideSite + FVector(-275, 85, 0), FRotator::ZeroRotator);
+        }
     }
     if (Pending.Num() != Layout.Cells.Num() ||
-        (bStandalone ? (!Boss || !DeepExit || !DeepGuard || !SideChest || (bRuneSideRoom && (!SideGuard || !Altar))) : !Return) ||
+        (bStandalone ? (!Boss || !DeepExit || !DeepGuard || !SideChest || (bRuneSideRoom ? (!SideGuard || !Altar) : !Treatment)) : !Return) ||
         !Shop || !Exit || !Cache || !Guard || !Hexer || !Elite || !CacheGuard)
     {
         for (AActor* Actor : Pending) Actor->Destroy();
-        AActor* Spawned[] = {Return, Shop, Exit, Cache, Guard, Hexer, Elite, CacheGuard, Boss, DeepExit, DeepGuard, SideChest, SideGuard, Altar};
+        AActor* Spawned[] = {Return, Shop, Exit, Cache, Guard, Hexer, Elite, CacheGuard, Boss, DeepExit, DeepGuard, SideChest, SideGuard, Altar, Treatment};
         for (AActor* Actor : Spawned)
             if (IsValid(Actor)) Actor->Destroy();
         Return = nullptr;
@@ -517,6 +523,7 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
         Cache = nullptr;
         SideChest = nullptr;
         Altar = nullptr;
+        Treatment = nullptr;
         return false;
     }
     if (Return)
