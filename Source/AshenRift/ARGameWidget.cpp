@@ -249,15 +249,21 @@ void UARGameWidget::BuildBranchMap()
         if (Room == static_cast<int32>(EARBranchRoom::Cache)) Action->SetBackgroundColor(FLinearColor(.27f, .34f, .13f));
         if (Room == static_cast<int32>(EARBranchRoom::Boss)) Action->SetBackgroundColor(FLinearColor(.40f, .20f, .42f));
         if (Room == static_cast<int32>(EARBranchRoom::DeepExit)) Action->SetBackgroundColor(FLinearColor(.50f, .32f, .09f));
+        if (Room == static_cast<int32>(EARBranchRoom::SideRoom))
+            Action->SetBackgroundColor(Plan.SideRoom == EARRuinsSideRoom::Reliquary ?
+                FLinearColor(.32f, .21f, .47f) : FLinearColor(.12f, .37f, .30f));
     }
     Text(ModalBody, TEXT(""), 15, Cyan, TEXT("BranchEnemies"));
     Text(ModalBody, TEXT(""), 16, Gold, TEXT("BranchReward"));
     if (OpenBranch->bStandalone)
     {
+        Text(ModalBody, TEXT(""), 15, Cyan, TEXT("RuinsSideRoomStatus"));
         Text(ModalBody, TEXT("蓝阵撤离需 3 秒。首领可绕行，击败会掉落符文饰品。"), 15, Muted);
         Text(ModalBody, TEXT(""), 15, Gold, TEXT("DeepExitStatus"));
     }
-    Text(ModalBody, TEXT("每条连线可往返，点击房间追踪。● 当前  · 已到过  ✓ 威胁已清"), 15, Muted);
+    Text(ModalBody, OpenBranch->bStandalone ?
+        TEXT("点击房间追踪。● 当前  · 已到过  ✓ 威胁已清／支路奖励已领") :
+        TEXT("每条连线可往返，点击房间追踪。● 当前  · 已到过  ✓ 威胁已清"), 15, Muted);
     Button(ModalBody, TEXT("关闭路线图 [M / Esc]"), TEXT("Close"));
 }
 
@@ -382,7 +388,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
     const bool bSide = Screen == EARUIScreen::Inventory || Screen == EARUIScreen::Shop;
     Dimmer->SetBrushColor(FLinearColor(.003f, .006f, .012f, bSide ? .3f : .7f));
     FVector2D Size = bLarge ? FVector2D(1060, 640) : bSide ? FVector2D(500, 660) : FVector2D(640, 600);
-    if (Screen == EARUIScreen::BranchMap && OpenBranch.IsValid() && OpenBranch->bStandalone) Size.Y = 632;
+    if (Screen == EARUIScreen::BranchMap && OpenBranch.IsValid() && OpenBranch->bStandalone) Size.Y = 660;
     auto* ModalSlot = Cast<UCanvasPanelSlot>(Modal->Slot);
     ModalSlot->SetPosition(bSide ? FVector2D(758, 30) : (FVector2D(1280, 720) - Size) * .5f); ModalSlot->SetSize(Size);
     if (Screen == EARUIScreen::MainMenu)
@@ -403,7 +409,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.23 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.24 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -734,7 +740,8 @@ FString UARGameWidget::LabelText(FName Key) const
         const int32 Room = FCString::Atoi(*K.Mid(10));
         const TCHAR* Marker = TEXT("");
         if (OpenBranch->RoomAt(P->GetActorLocation()) == Room) Marker = TEXT("● ");
-        else if (OpenBranch->IsEncounter(Room) && OpenBranch->LivingEnemies(Room) == 0) Marker = TEXT("✓ ");
+        else if (Room == static_cast<int32>(EARBranchRoom::SideRoom) ? OpenBranch->WasSideRewardClaimed() :
+            OpenBranch->IsEncounter(Room) && OpenBranch->LivingEnemies(Room) == 0) Marker = TEXT("✓ ");
         else if (OpenBranch->WasVisited(Room)) Marker = TEXT("· ");
         return FString::Printf(TEXT("%s%s"), Marker, OpenBranch->Name(Room));
     }
@@ -749,6 +756,15 @@ FString UARGameWidget::LabelText(FName Key) const
                 OpenBranch->LivingEnemies(static_cast<int32>(EARBranchRoom::Boss)),
                 OpenBranch->LivingEnemies(static_cast<int32>(EARBranchRoom::DeepExit)));
         return Counts;
+    }
+    if (Key == TEXT("RuinsSideRoomStatus") && OpenBranch.IsValid())
+    {
+        const int32 SideRoom = static_cast<int32>(EARBranchRoom::SideRoom);
+        const bool bRunes = OpenBranch->Plan().SideRoom == EARRuinsSideRoom::Reliquary;
+        const TCHAR* Reward = bRunes ? TEXT("2 枚符文") : TEXT("2 瓶治疗药水");
+        const TCHAR* Availability = OpenBranch->WasSideRewardClaimed() ? TEXT("已领取") :
+            OpenBranch->LivingEnemies(SideRoom) > 0 ? TEXT("有守卫") : TEXT("可领取");
+        return FString::Printf(TEXT("%s  ·  %s  ·  %s"), OpenBranch->Name(SideRoom), Reward, Availability);
     }
     if (Key == TEXT("DeepExitStatus") && OpenBranch.IsValid())
     {

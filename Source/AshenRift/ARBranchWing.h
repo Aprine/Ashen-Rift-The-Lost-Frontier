@@ -14,7 +14,9 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
 
-enum class EARBranchRoom : uint8 { Entry, Guard, Junction, Supplies, Elite, Exit, Cache, Boss, DeepExit, Count };
+enum class EARBranchRoom : uint8 { Entry, Guard, Junction, Supplies, Elite, Exit, Cache, Boss, DeepExit, SideRoom, Count };
+enum class EARRuinsSideRoom : uint8 { None, Infirmary, Reliquary };
+enum class EARRuinsGuardLayout : uint8 { Open, Columns, Barricades };
 
 // Each edge connects two room indices. The same pair defines a map line and
 // the physical doorway. Cells with a shared edge can be crossed both ways.
@@ -22,6 +24,8 @@ struct FARBranchPlan
 {
     TArray<FIntPoint> Cells;
     TArray<FIntPoint> Edges;
+    EARRuinsSideRoom SideRoom = EARRuinsSideRoom::None;
+    EARRuinsGuardLayout GuardLayout = EARRuinsGuardLayout::Open;
     bool Connects(int32 A, int32 B) const;
     static FARBranchPlan Generate(int32 Seed, bool bStandalone = false);
 };
@@ -81,6 +85,9 @@ public:
     UPROPERTY(EditAnywhere, Category="Branch") UStaticMesh* WallMesh = nullptr;
     UPROPERTY(EditAnywhere, Category="Branch") UStaticMesh* FrameMesh = nullptr;
     UPROPERTY(EditAnywhere, EditFixedSize, Category="Branch") TArray<FARBranchRoomStyle> RoomStyles;
+    UPROPERTY(EditAnywhere, Category="Ruins") FARBranchRoomStyle ColumnHallStyle;
+    UPROPERTY(EditAnywhere, Category="Ruins") FARBranchRoomStyle BarricadeHallStyle;
+    UPROPERTY(EditAnywhere, Category="Ruins") FARBranchRoomStyle ReliquaryStyle;
 
     void Prepare(int32 Seed, EARPlayerClass PlayerClass);
     bool Build(AARPlayerCharacter* Player, int32 Tier);
@@ -98,10 +105,11 @@ public:
     bool CacheHoldsRunes() const { return bCacheRunes; }
     bool WasVisited(int32 Room) const { return Visited.Contains(Room); }
     bool WasCacheClaimed() const;
+    bool WasSideRewardClaimed() const;
     int32 LivingEnemies(int32 Room) const;
     void RecordVisit(const FVector& Position);
-    static bool IsEncounter(int32 Room);
-    static const TCHAR* Name(int32 Room);
+    bool IsEncounter(int32 Room) const;
+    const TCHAR* Name(int32 Room) const;
 
 private:
     UPROPERTY() UMaterialInterface* PortalMaterial = nullptr;
@@ -112,6 +120,7 @@ private:
     UPROPERTY() AARPortal* DeepExit = nullptr;
     UPROPERTY() AARShop* Shop = nullptr;
     UPROPERTY() AARBranchCache* Cache = nullptr;
+    UPROPERTY() AARBranchCache* SideChest = nullptr;
     FARBranchPlan Layout;
     TSet<int32> Visited;
     TArray<TArray<TWeakObjectPtr<AAREnemy>>> RoomEnemies;

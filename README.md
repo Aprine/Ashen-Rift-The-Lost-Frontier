@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.23 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with a first-expedition guide, three Random Ruins tiers and two extraction routes
+**Version:** 0.24 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -29,7 +29,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Town and three expeditions:** Choose one of Kuangxin's hand-authored dungeons from the preparation panel. Dungeon 3 has a larger layout with separate merchant and Boss areas. Both areas can be visited within the same run, with the player's health, inventory and run currency carried through each passage.
 - **Random expeditions and difficulty tiers:** Random Expedition draws from the three authored dungeons. The run seed controls the draw, enemy arrangement and equipment drops. In Random Expedition and Random Ruins, extraction at the highest unlocked tier opens the next of three tiers, with stronger enemies and better rewards.
 - **First-expedition guide:** choose Random Ruins from camp to practise a ground dodge, collect a pickup, and extract. The HUD suggests the blue portal after the first two actions. The guide is recorded once extraction saves successfully.
-- **Random Ruins:** Launch from town to explore nine connected rooms generated from the run seed. The route map shows the shop, guarded chest, optional Ashen Warden and two extraction portals. The entrance Hexer drops a rune, and the Warden drops a guaranteed Runic Charm.
+- **Random Ruins:** Explore ten connected rooms. The seed determines which side room appears, how rooms connect and what cover is in the entrance combat hall. The route map shows the shop, two chests, the optional Ashen Warden and two extraction portals. The hall's Hexer drops a rune, and the Warden drops a guaranteed Runic Charm.
 - **Dungeon 3 route board:** Preview the merchant, a seeded elite encounter with a listed equipment drop, or a seeded extraction destination. The board displays health, potions, gold and carried gear. Selecting a route tracks it on the HUD.
 - **Modular branch:** Preview seven interconnected rooms in Dungeon 3. The seed chooses how the rooms connect, and the dungeon assembles their doors and walkable floors on entry. The route map marks visited rooms and cleared threats and previews the elite drop and guarded storeroom reward.
 - **Classic shuffled layouts:** the previous `L_FrontierDungeon` remains playable in Classic mode. Its three editable combat-room Blueprints, Pillars, Barricade and Cross, still change order according to the seed.
@@ -96,6 +96,8 @@ Hold a movement direction and press **Shift** to dodge. With no movement input, 
 
 In Random Ruins, take the blue portal to extract in three seconds. For a higher payout, defeat the elite to unseal the gold portal, cross the Warden's room and hold the gold portal for five seconds. The Warden can be bypassed. The route map shows whether the portal is sealed and how many bonus runes are at stake.
 
+Check **M** before taking a detour. The abandoned infirmary off the shop has two unguarded potions. The reliquary off the storeroom has two runes guarded by a Hexer. Press **E** at the chest. The map shows the reward and whether it is guarded, available or claimed.
+
 The town preparation panel shows separate difficulty previews for Random Expedition and Random Ruins. Check the Ruins preview for enemy health, damage, gold and the gold portal bonus at the selected tier.
 
 In Dungeon 3, find the **route board**, press **E**, then press **4** to preview the modular branch. Select a room, follow the HUD to the green passage and press **E** to enter. Press **M** inside to reopen the map. Press **R** at settlement to return to town.
@@ -152,7 +154,7 @@ In editor Play-in-Editor sessions, Esc may stop play instead of opening the paus
 
 ## Validation
 
-The suite covers health, inventory, room seeds, progression, navigation, camp, UI, class models, animation-timed attacks, enemy moves, directional dodging, authored expeditions, the modular branch and both Random Ruins exits. Regression tests also cover profile recovery, cover at the point of casting, the Warden's tier-scaled slam and multi-floor portal checks. The [0.19 balance notes](Docs/25_Ruins_Balance.md) record the controlled route comparison.
+The suite covers health, inventory, room seeds, progression, navigation, camp, UI, class models, animation-timed attacks, enemy moves, directional dodging, authored expeditions, the modular branch and both Random Ruins exits. Regression tests also cover profile recovery, cover at the point of casting, the Warden's tier-scaled slam and multi-floor portal checks. The Random Ruins regression checks side-room rewards, cover variants and navigation. The [0.19 balance notes](Docs/25_Ruins_Balance.md) record the controlled route comparison.
 
 Run the existing suite after building the editor module:
 
@@ -192,6 +194,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.24 Random Ruins side rooms and combat halls | [Ruins side rooms](Docs/29_Ruins_Side_Rooms.md) |
 | Version 0.22 first-expedition guide | [First expedition](Docs/28_First_Ruins_Guide.md) |
 | Version 0.21 Warden attack warnings | [Warden combat](Docs/27_Warden_Telegraphs.md) |
 | Version 0.20 enemy models, equipment and animation | [Enemy appearances](Docs/26_Enemy_Appearance.md) |
@@ -220,7 +223,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 ## Current limitations and next steps
 
 - The integrated environment uses KayKit assets and retains some greybox support geometry. The four enemy appearances are shared across the three difficulty tiers. Some scene signs remain in English.
-- Random Ruins uses a fixed set of nine room types. The seed varies their connections and orientation, with the deep exit always connected to the Boss room. Dungeon 3 also has a seven-room generated wing. The Classic dungeon shuffles combat-room layouts along its fixed route.
+- Random Ruins assembles nine core rooms and one side room from designed modules. The deep exit always connects to the Boss room. Dungeon 3 has a seven-room generated wing. The Classic dungeon shuffles combat-room layouts along its fixed route.
 - Player contact uses clip progress and the existing range and line-of-sight checks. Enemy windups use gameplay timers aligned to their attack clips.
 - The stash has a fixed item list without item instances, random affixes, crafting or insurance.
 - Sound settings currently provide a session-level on/off toggle. Background music, volume sliders and final mixing remain future work.

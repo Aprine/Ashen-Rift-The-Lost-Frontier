@@ -4,6 +4,8 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "HAL/PlatformTime.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -39,6 +41,8 @@ class FARRandomRuinsCommand : public IAutomationLatentCommand
     int32 RetreatStep = 0;
     int32 BankedGold = 0;
     int32 BankedRunes = 0;
+    int32 SideRunes = 0;
+    int32 BankedPotions = 0;
     float CaptureAt = 0;
     float DeepStarted = 0;
     bool bCaptured = false;
@@ -54,6 +58,61 @@ class FARRandomRuinsCommand : public IAutomationLatentCommand
             return true;
         }
         return false;
+    }
+
+    bool CheckGuardHall(UWorld* World, const AARExpeditionBranchWing* Wing)
+    {
+        const FVector Center = Wing->Center(Room(EARBranchRoom::Guard));
+        for (TActorIterator<AActor> It(World); It; ++It)
+        {
+            if (!It->ActorHasTag(TEXT("BranchModule")) || !It->GetActorLocation().Equals(Center)) continue;
+            TArray<UInstancedStaticMeshComponent*> Batches;
+            It->GetComponents(Batches);
+            int32 Columns = 0, Barricades = 0;
+            for (const auto* Batch : Batches)
+            {
+                const FString Mesh = GetNameSafe(Batch->GetStaticMesh());
+                if (Mesh == TEXT("SM_pillar_decorated")) Columns += Batch->GetInstanceCount();
+                if (Mesh == TEXT("SM_wall_half_endcap")) Barricades += Batch->GetInstanceCount();
+            }
+            const auto Layout = Wing->Plan().GuardLayout;
+            return Test.TestTrue(TEXT("The spawned hall contains the cover selected by the seed"),
+                Columns == (Layout == EARRuinsGuardLayout::Columns ? 3 : Layout == EARRuinsGuardLayout::Open ? 1 : 0) &&
+                Barricades == (Layout == EARRuinsGuardLayout::Barricades ? 2 : 0));
+        }
+        Test.AddError(TEXT("Missing Guard room shell"));
+        return false;
+    }
+
+    bool ClaimSideRoom(UWorld* World, AARExpeditionBranchWing* Wing, AARPlayerCharacter* Player,
+        UARGameWidget* UI, UARRunGameInstance* State)
+    {
+        const int32 Side = Room(EARBranchRoom::SideRoom);
+        const bool bRunes = Wing->Plan().SideRoom == EARRuinsSideRoom::Reliquary;
+        SideRunes = bRunes ? AARBranchCache::RewardAmount : 0;
+        const int32 SidePotions = bRunes ? 0 : AARBranchCache::RewardAmount;
+        const int32 Before = Player->Inventory->Count(TEXT("Potion"));
+        const int32 RunesBefore = State->RunRunes;
+        BankedPotions = State->Profile->Stash.FindRef(TEXT("Potion")) + Before + SidePotions;
+        Player->SetActorLocation(Wing->Goal(Side) + FVector(0, 0, 105));
+        if (!Test.TestTrue(TEXT("The side room only spawns a guard in the reliquary"),
+            Wing->RoomAt(Player->GetActorLocation()) == Side && Wing->LivingEnemies(Side) == (bRunes ? 1 : 0))) return false;
+        if (bRunes)
+        {
+            Player->Interact();
+            if (!Test.TestTrue(TEXT("The runes remain locked while their guard lives"), !Wing->WasSideRewardClaimed() &&
+                State->RunRunes == RunesBefore && DefeatEncounter(World, Wing, EARBranchRoom::SideRoom))) return false;
+        }
+        Player->Interact();
+        Player->Interact();
+        if (!Test.TestTrue(TEXT("The side room grants its reward once"), Wing->WasSideRewardClaimed() &&
+            State->RunRunes == RunesBefore + SideRunes && Player->Inventory->Count(TEXT("Potion")) == Before + SidePotions))
+            return false;
+        Player->ToggleBranchMap();
+        UI->Refresh();
+        return Test.TestTrue(TEXT("The route map displays the claimed reward"),
+            UI->LabelText(TEXT("RuinsSideRoomStatus")).Contains(TEXT("已领取")) &&
+            UI->ExecuteAction(TEXT("Close")));
     }
 
     bool CheckNavigation(UWorld* World, AARPlayerCharacter* Player, AARExpeditionBranchWing* Wing)
@@ -148,7 +207,7 @@ public:
                 State->Profile->Stash.FindRef(TEXT("IronSword")) == 0)) return true;
             if (!Test.TestTrue(TEXT("Only the entrance Hexer funds early progression with one rune"),
                 EntranceHexer && EntranceHexer->RuneReward == 1)) return true;
-            if (!CheckNavigation(World, Player, Wing)) return true;
+            if (!CheckGuardHall(World, Wing) || !CheckNavigation(World, Player, Wing)) return true;
             const FVector Entry = Player->GetActorLocation();
             Player->SetActorLocation(Deep->GetActorLocation() + Stand);
             Player->Interact();
@@ -161,19 +220,32 @@ public:
                 UI->LabelText(TEXT("BranchEnemies")).Contains(TEXT("首领 1")) &&
                 UI->FindAction(TEXT("TrackBranchRoom"), Room(EARBranchRoom::DeepExit)) &&
                 UI->LabelText(TEXT("DeepExitStatus")).Contains(TEXT("额外 2 枚符文")))) return true;
+            const int32 Side = Room(EARBranchRoom::SideRoom);
+            const bool bRunes = Wing->Plan().SideRoom == EARRuinsSideRoom::Reliquary;
+            if (!Test.TestTrue(TEXT("The side room is trackable and telegraphs its reward and threat"),
+                UI->FindAction(TEXT("TrackBranchRoom"), Side) &&
+                UI->LabelText(TEXT("RuinsSideRoomStatus")).Contains(bRunes ? TEXT("2 枚符文  ·  有守卫") : TEXT("2 瓶治疗药水  ·  可领取"))))
+                return true;
             CaptureAt = World->GetTimeSeconds() + .36f;
             Stage = 2;
             return false;
         }
         case 2:
+        {
             if (FScreenshotRequest::IsScreenshotRequested()) return false;
             if (!bCaptured && FParse::Param(FCommandLine::Get(), TEXT("ARCaptureRuins")))
             {
                 if (World->GetTimeSeconds() < CaptureAt) return false;
                 bCaptured = true;
-                FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("V016_DeepExtractionMap.png")), true, false);
+                const FString File = FString::Printf(TEXT("RuinsRoute_Seed%d.png"), Seed);
+                FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(), File), true, false);
                 return false;
             }
+            const int32 Side = Room(EARBranchRoom::SideRoom);
+            if (!Test.TestTrue(TEXT("Selecting the side room tracks its chest on the HUD"),
+                UI->ExecuteAction(TEXT("TrackBranchRoom"), Side) &&
+                UI->LabelText(TEXT("HudRoute")).Contains(Wing->Name(Side)))) return true;
+            Player->ToggleBranchMap();
             if (!Test.TestTrue(TEXT("Tracking extraction closes the map and supplies walking guidance"),
                 UI->ExecuteAction(TEXT("TrackBranchRoom"), Room(EARBranchRoom::DeepExit)) &&
                 UI->LabelText(TEXT("HudRoute")).Contains(TEXT("深层撤离")))) return true;
@@ -186,7 +258,9 @@ public:
             Player->SetActorLocation(Wing->Goal(Room(EARBranchRoom::Exit)) + Stand);
             Stage = 3;
             return false;
+        }
         case 3:
+        {
             if (State->Phase == EARRunPhase::Extracting) return false;
             if (!Test.TestTrue(TEXT("Leaving the gold portal cancels the channel without awarding runes"),
                 State->Phase == EARRunPhase::InDungeon && State->RunRunes == 0)) return true;
@@ -199,11 +273,15 @@ public:
                 State->Phase == EARRunPhase::InDungeon && State->RunRunes == 0)) return true;
             Player->SetActorLocation(Wing->Goal(Room(EARBranchRoom::Exit)) + Stand);
             Player->Interact();
-            if (!Test.TestTrue(TEXT("The portal works while the optional boss is still alive"),
-                State->Phase == EARRunPhase::Extracting && Player->ExtractionRemaining() <= 3.f &&
-                Wing->LivingEnemies(Room(EARBranchRoom::Boss)) == 1)) return true;
+            const float BlueSeconds = Player->ExtractionRemaining();
+            const int32 LivingBosses = Wing->LivingEnemies(Room(EARBranchRoom::Boss));
+            if (!Test.TestTrue(FString::Printf(TEXT("The portal works while the optional boss is still alive (phase %d, %.7f seconds, %d bosses)"),
+                static_cast<int32>(State->Phase), BlueSeconds, LivingBosses),
+                State->Phase == EARRunPhase::Extracting && FMath::IsNearlyEqual(BlueSeconds, 3.f, .01f) &&
+                LivingBosses == 1)) return true;
             Stage = 4;
             return false;
+        }
         case 4:
             if (State->Phase != EARRunPhase::Result) return false;
             if (!Test.TestTrue(TEXT("Early extraction stores the carried item and unlocks tier two without a boss kill"),
@@ -288,11 +366,12 @@ public:
             if (!bInRuins) return false;
             if (!Test.TestTrue(TEXT("Elite death alone unseals the tier-three portal and its four-rune bonus"),
                 DefeatEncounter(World, Wing, EARBranchRoom::Elite) && !Deep->IsSealed() && Deep->BonusRunes() == 4 &&
-                DefeatEncounter(World, Wing, EARBranchRoom::DeepExit) && State->AddCurrency(0, 2))) return true;
+                DefeatEncounter(World, Wing, EARBranchRoom::DeepExit))) return true;
+            if (!ClaimSideRoom(World, Wing, Player, UI, State)) return true;
             Player->SetActorLocation(Deep->GetActorLocation() + Stand);
             Player->Interact();
             if (!Test.TestTrue(TEXT("The deep exit works while the boss is alive"),
-                State->Phase == EARRunPhase::Extracting && State->RunRunes == 2 &&
+                State->Phase == EARRunPhase::Extracting && State->RunRunes == SideRunes &&
                 Wing->LivingEnemies(Room(EARBranchRoom::Boss)) == 1)) return true;
             DeepStarted = World->GetTimeSeconds();
             Stage = 11;
@@ -300,12 +379,13 @@ public:
         case 11:
         {
             if (State->Phase != EARRunPhase::Result) return false;
-            BankedRunes += 6;
+            BankedRunes += 4 + SideRunes;
             const auto* Saved = Cast<UARProfile>(UGameplayStatics::LoadGameFromSlot(State->GetProfileSlot(), 0));
             if (!Test.TestTrue(TEXT("The completed five-second gold channel saves collected and bonus runes exactly once"),
                 World->GetTimeSeconds() - DeepStarted >= 4.99f && State->Summary.bSuccess && !State->Summary.bBossDefeated &&
-                State->Summary.ExtractionBonusRunes == 4 && State->Summary.EarnedRunes == 2 &&
+                State->Summary.ExtractionBonusRunes == 4 && State->Summary.EarnedRunes == SideRunes &&
                 UI->LabelText(TEXT("ResultBank")).Contains(TEXT("深层奖励 +4")) && Saved && Saved->BankRunes == BankedRunes &&
+                Saved->Stash.FindRef(TEXT("Potion")) == BankedPotions &&
                 State->Profile->BankRunes == BankedRunes && !State->SettleRun(true, Player->Inventory))) return true;
             Player->ReturnOrRetry();
             Stage = 12;
@@ -351,27 +431,42 @@ bool FARRandomRuinsTest::RunTest(const FString& Parameters)
     if (!FParse::Param(FCommandLine::Get(), TEXT("ARTestProfile")) ||
         !FParse::Value(FCommandLine::Get(), TEXT("ARExpeditionSeed="), Seed))
     { AddError(TEXT("Use -ARTestProfile and -ARExpeditionSeed=9.")); return false; }
+    TSet<EARRuinsSideRoom> Branches;
+    TSet<EARRuinsGuardLayout> HallLayouts;
     for (int32 Sample = 0; Sample < 128; ++Sample)
     {
         const auto Plan = FARBranchPlan::Generate(Sample, true);
         const auto Repeated = FARBranchPlan::Generate(Sample, true);
         TSet<FIntPoint> Cells;
         for (const FIntPoint& Cell : Plan.Cells) Cells.Add(Cell);
-        int32 BossDoors = 0, DeepDoors = 0;
+        int32 BossDoors = 0, DeepDoors = 0, SideDoors = 0;
+        const int32 Side = Room(EARBranchRoom::SideRoom);
         for (const FIntPoint& Edge : Plan.Edges)
         {
             if (Edge.X == Room(EARBranchRoom::Boss) || Edge.Y == Room(EARBranchRoom::Boss)) ++BossDoors;
             if (Edge.X == Room(EARBranchRoom::DeepExit) || Edge.Y == Room(EARBranchRoom::DeepExit)) ++DeepDoors;
+            if (Edge.X == Side || Edge.Y == Side) ++SideDoors;
+            const FIntPoint Delta = Plan.Cells[Edge.X] - Plan.Cells[Edge.Y];
+            if (!TestTrue(TEXT("Every doorway connects adjacent rooms"), FMath::Abs(Delta.X) + FMath::Abs(Delta.Y) == 1))
+                return false;
         }
         const FIntPoint BossOffset = Plan.Cells[Room(EARBranchRoom::Boss)] - Plan.Cells[Room(EARBranchRoom::Elite)];
         const FIntPoint ExitOffset = Plan.Cells[Room(EARBranchRoom::DeepExit)] - Plan.Cells[Room(EARBranchRoom::Boss)];
-        if (!TestTrue(TEXT("Every seed reproduces nine unique rooms with a deep exit connected only to the boss room"),
+        const int32 Parent = Room(Plan.SideRoom == EARRuinsSideRoom::Infirmary ? EARBranchRoom::Supplies : EARBranchRoom::Cache);
+        Branches.Add(Plan.SideRoom);
+        HallLayouts.Add(Plan.GuardLayout);
+        if (!TestTrue(TEXT("Every seed reproduces ten unique rooms, the boss route and a single side-room entrance"),
             Cells.Num() == Room(EARBranchRoom::Count) && BossDoors == 2 && DeepDoors == 1 &&
             FMath::Abs(BossOffset.X) + FMath::Abs(BossOffset.Y) == 1 && FMath::Abs(ExitOffset.X) + FMath::Abs(ExitOffset.Y) == 1 &&
             Plan.Connects(Room(EARBranchRoom::Elite), Room(EARBranchRoom::Boss)) &&
             Plan.Connects(Room(EARBranchRoom::Boss), Room(EARBranchRoom::DeepExit)) &&
-            Plan.Cells == Repeated.Cells && Plan.Edges == Repeated.Edges)) return false;
+            SideDoors == 1 && Plan.Connects(Parent, Side) &&
+            FMath::Abs(Plan.Cells[Side].X) <= 2 && FMath::Abs(Plan.Cells[Side].Y) <= 2 &&
+            Plan.Cells == Repeated.Cells && Plan.Edges == Repeated.Edges &&
+            Plan.SideRoom == Repeated.SideRoom && Plan.GuardLayout == Repeated.GuardLayout)) return false;
     }
+    if (!TestTrue(TEXT("Seeds include both side rooms and all three guard hall layouts"),
+        Branches.Num() == 2 && HallLayouts.Num() == 3)) return false;
     ADD_LATENT_AUTOMATION_COMMAND(FARRandomRuinsCommand(*this, Seed));
     return true;
 }

@@ -68,6 +68,16 @@ FARBranchPlan FARBranchPlan::Generate(int32 Seed, bool bStandalone)
         Plan.Edges.Emplace(Elite, Id(EARBranchRoom::Boss));
         Plan.Cells.Add(FIntPoint(2, bCacheToShop ? -Side : Side));
         Plan.Edges.Emplace(Id(EARBranchRoom::Boss), Id(EARBranchRoom::DeepExit));
+
+        // Keep decoration and branch rolls independent of the original room connections.
+        Plan.SideRoom = FRandomStream(Seed ^ 0x4c27d1).RandRange(0, 1) == 0 ?
+            EARRuinsSideRoom::Reliquary : EARRuinsSideRoom::Infirmary;
+        Plan.GuardLayout = static_cast<EARRuinsGuardLayout>(FRandomStream(Seed ^ 0x5041be).RandRange(0, 2));
+        const int32 SideParent = Plan.SideRoom == EARRuinsSideRoom::Infirmary ? Supplies : Cache;
+        const FIntPoint ParentCell = Plan.Cells[SideParent];
+        // The outer row is free, adjacent to the parent and inside the existing navigation bounds.
+        Plan.Cells.Add(ParentCell + FIntPoint(0, ParentCell.Y));
+        Plan.Edges.Emplace(SideParent, Id(EARBranchRoom::SideRoom));
     }
     const FIntPoint Left(-Forward.Y, Forward.X);
     for (FIntPoint& Cell : Plan.Cells)
@@ -152,6 +162,10 @@ AARExpeditionBranchWing::AARExpeditionBranchWing()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Counter(TEXT("/Game/Environments/KayKitDungeon/Meshes/Props/SM_table_medium_decorated_A.SM_table_medium_decorated_A"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Keg(TEXT("/Game/Environments/KayKitDungeon/Meshes/Props/SM_keg_decorated.SM_keg_decorated"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Chest(TEXT("/Game/Environments/KayKitDungeon/Meshes/Props/SM_chest_gold.SM_chest_gold"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Bed(TEXT("/Game/Environments/KayKitDungeon/Meshes/Props/SM_bed_decorated.SM_bed_decorated"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Shelves(TEXT("/Game/Environments/KayKitDungeon/Meshes/Props/SM_shelf_large.SM_shelf_large"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Candles(TEXT("/Game/Environments/KayKitDungeon/Meshes/Props/SM_candle_triple.SM_candle_triple"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Barricade(TEXT("/Game/Environments/KayKitDungeon/Meshes/Walls/SM_wall_half_endcap.SM_wall_half_endcap"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Blue(TEXT("/Game/AshenRift/Materials/M_Portal.M_Portal"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Amber(TEXT("/Game/AshenRift/Materials/M_Gold.M_Gold"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Gold(TEXT("/Game/AshenRift/Materials/M_Trader.M_Trader"));
@@ -162,12 +176,18 @@ AARExpeditionBranchWing::AARExpeditionBranchWing()
     DeepPortalMaterial = Amber.Object;
     TraderMaterial = Gold.Object;
     RoomStyles.SetNum(Id(EARBranchRoom::Count));
+    const auto AddProp = [](FARBranchRoomStyle& Style, UStaticMesh* Mesh, FVector Location,
+        FVector Extent = FVector::ZeroVector, float Yaw = 0.f)
+    {
+        auto& Detail = Style.Props.AddDefaulted_GetRef();
+        Detail.Mesh = Mesh;
+        Detail.Location = Location;
+        Detail.CollisionExtent = Extent;
+        Detail.Yaw = Yaw;
+    };
     const auto Prop = [&](EARBranchRoom Room, UStaticMesh* Mesh, float X, float Y, FVector Extent = FVector::ZeroVector)
     {
-        auto& Detail = RoomStyles[Id(Room)].Props.AddDefaulted_GetRef();
-        Detail.Mesh = Mesh;
-        Detail.Location = FVector(X, Y, 0);
-        Detail.CollisionExtent = Extent;
+        AddProp(RoomStyles[Id(Room)], Mesh, FVector(X, Y, 0), Extent);
     };
     Prop(EARBranchRoom::Entry, Boxes.Object, -720, -680);
     Prop(EARBranchRoom::Guard, Rubble.Object, -430, 465, FVector(105, 100, 48));
@@ -191,6 +211,32 @@ AARExpeditionBranchWing::AARExpeditionBranchWing()
     RoomStyles[Id(EARBranchRoom::Cache)].Light = FColor(205, 214, 141);
     RoomStyles[Id(EARBranchRoom::Boss)].Light = FColor(248, 144, 88);
     RoomStyles[Id(EARBranchRoom::DeepExit)].Light = FColor(252, 199, 97);
+
+    ColumnHallStyle.Light = FColor(167, 191, 218);
+    AddProp(ColumnHallStyle, Pillar.Object, FVector(-355, -170, 0), FVector(76, 76, 175));
+    AddProp(ColumnHallStyle, Pillar.Object, FVector(365, 170, 0), FVector(76, 76, 175));
+    AddProp(ColumnHallStyle, Pillar.Object, FVector(0, 605, 0), FVector(76, 76, 175));
+    AddProp(ColumnHallStyle, Rubble.Object, FVector(445, -525, 0), FVector(105, 100, 48));
+
+    BarricadeHallStyle.Light = FColor(247, 161, 105);
+    AddProp(BarricadeHallStyle, Barricade.Object, FVector(-340, 400, 0), FVector(175, 42, 95));
+    AddProp(BarricadeHallStyle, Barricade.Object, FVector(420, -340, 0), FVector(175, 42, 95), 90.f);
+    AddProp(BarricadeHallStyle, Rubble.Object, FVector(115, -620, 0), FVector(105, 100, 48));
+    AddProp(BarricadeHallStyle, Boxes.Object, FVector(645, 510, 0));
+
+    auto& InfirmaryStyle = RoomStyles[Id(EARBranchRoom::SideRoom)];
+    InfirmaryStyle.Light = FColor(160, 227, 198);
+    AddProp(InfirmaryStyle, Bed.Object, FVector(-565, -460, 0));
+    AddProp(InfirmaryStyle, Bed.Object, FVector(-565, 490, 0));
+    AddProp(InfirmaryStyle, Shelves.Object, FVector(615, -650, 0), FVector::ZeroVector, 90.f);
+    AddProp(InfirmaryStyle, Keg.Object, FVector(585, 620, 0));
+
+    ReliquaryStyle.Light = FColor(195, 151, 242);
+    AddProp(ReliquaryStyle, Pillar.Object, FVector(-515, -520, 0), FVector(76, 76, 175));
+    AddProp(ReliquaryStyle, Pillar.Object, FVector(545, 555, 0), FVector(76, 76, 175));
+    AddProp(ReliquaryStyle, Candles.Object, FVector(200, 355, 0));
+    AddProp(ReliquaryStyle, Candles.Object, FVector(445, 275, 0));
+    AddProp(ReliquaryStyle, Rubble.Object, FVector(-680, 590, 0), FVector(105, 100, 48));
 }
 
 void AARExpeditionBranchWing::PostLoad()
@@ -249,6 +295,7 @@ FVector AARExpeditionBranchWing::Goal(int32 Room) const
     if (Room == Id(EARBranchRoom::Exit) && IsValid(Exit)) return Exit->GetActorLocation();
     if (Room == Id(EARBranchRoom::DeepExit) && IsValid(DeepExit)) return DeepExit->GetActorLocation();
     if (Room == Id(EARBranchRoom::Cache) && IsValid(Cache)) return Cache->GetActorLocation();
+    if (Room == Id(EARBranchRoom::SideRoom) && IsValid(SideChest)) return SideChest->GetActorLocation();
     return Center(Room);
 }
 
@@ -263,17 +310,25 @@ float AARExpeditionBranchWing::StartingYaw() const
     return (Center(Id(EARBranchRoom::Guard)) - Center(Id(EARBranchRoom::Entry))).Rotation().Yaw;
 }
 
-const TCHAR* AARExpeditionBranchWing::Name(int32 Room)
+const TCHAR* AARExpeditionBranchWing::Name(int32 Room) const
 {
+    if (Room == Id(EARBranchRoom::SideRoom))
+        return Layout.SideRoom == EARRuinsSideRoom::Reliquary ? TEXT("符文库") : TEXT("废弃药房");
+    if (Room == Id(EARBranchRoom::Guard) && bStandalone)
+    {
+        const TCHAR* GuardNames[] = { TEXT("开阔战厅"), TEXT("石柱战厅"), TEXT("路障战厅") };
+        return GuardNames[static_cast<int32>(Layout.GuardLayout)];
+    }
     const TCHAR* Names[] = { TEXT("入口"), TEXT("战斗"), TEXT("岔路"), TEXT("补给"), TEXT("精英"),
         TEXT("撤离"), TEXT("储藏"), TEXT("首领"), TEXT("深层撤离") };
-    return Room >= 0 && Room < Id(EARBranchRoom::Count) ? Names[Room] : TEXT("随机支路");
+    return Room >= 0 && Room < UE_ARRAY_COUNT(Names) ? Names[Room] : TEXT("随机支路");
 }
 
-bool AARExpeditionBranchWing::IsEncounter(int32 Room)
+bool AARExpeditionBranchWing::IsEncounter(int32 Room) const
 {
     return Room == Id(EARBranchRoom::Guard) || Room == Id(EARBranchRoom::Elite) ||
-        Room == Id(EARBranchRoom::Cache) || Room == Id(EARBranchRoom::Boss) || Room == Id(EARBranchRoom::DeepExit);
+        Room == Id(EARBranchRoom::Cache) || Room == Id(EARBranchRoom::Boss) || Room == Id(EARBranchRoom::DeepExit) ||
+        (Room == Id(EARBranchRoom::SideRoom) && Layout.SideRoom == EARRuinsSideRoom::Reliquary);
 }
 
 int32 AARExpeditionBranchWing::LivingEnemies(int32 Room) const
@@ -290,6 +345,11 @@ int32 AARExpeditionBranchWing::LivingEnemies(int32 Room) const
 bool AARExpeditionBranchWing::WasCacheClaimed() const
 {
     return IsValid(Cache) && Cache->IsClaimed();
+}
+
+bool AARExpeditionBranchWing::WasSideRewardClaimed() const
+{
+    return IsValid(SideChest) && SideChest->IsClaimed();
 }
 
 AActor* AARExpeditionBranchWing::BuildRoom(int32 Room)
@@ -342,8 +402,14 @@ AActor* AARExpeditionBranchWing::BuildRoom(int32 Room)
         }
         else Block(Shell, Root, Edge + FVector(0, 0, 200), FVector(Half, 50, 200), Yaw);
     }
-    const FARBranchRoomStyle& Style = RoomStyles[Room];
-    for (const FARBranchProp& Detail : Style.Props)
+    const FARBranchRoomStyle* Style = &RoomStyles[Room];
+    if (Room == Id(EARBranchRoom::Guard))
+    {
+        if (Layout.GuardLayout == EARRuinsGuardLayout::Columns) Style = &ColumnHallStyle;
+        else if (Layout.GuardLayout == EARRuinsGuardLayout::Barricades) Style = &BarricadeHallStyle;
+    }
+    if (Room == Id(EARBranchRoom::SideRoom) && Layout.SideRoom == EARRuinsSideRoom::Reliquary) Style = &ReliquaryStyle;
+    for (const FARBranchProp& Detail : Style->Props)
     {
         if (!Detail.Mesh) continue;
         auto* Prop = MeshBatch(Detail.Mesh);
@@ -359,7 +425,7 @@ AActor* AARExpeditionBranchWing::BuildRoom(int32 Room)
         Light->SetIntensityUnits(ELightUnits::Candelas);
         Light->SetIntensity(1450);
         Light->SetAttenuationRadius(1500);
-        Light->SetLightColor(FLinearColor(Style.Light));
+        Light->SetLightColor(FLinearColor(Style->Light));
         Light->SetCastShadows(false);
         Light->RegisterComponent();
     }
@@ -394,27 +460,49 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
     Cache = World->SpawnActor<AARBranchCache>(AARBranchCache::StaticClass(),
         Center(Id(EARBranchRoom::Cache)) + FVector(430, 440, 4), FRotator(0, 180, 0));
     const FVector GuardAt = Center(Id(EARBranchRoom::Guard));
+    FVector RaiderOffset(-240, -95, 110);
+    FVector HexerOffset(255, 260, 110);
+    if (Layout.GuardLayout == EARRuinsGuardLayout::Columns)
+    {
+        RaiderOffset = FVector(-260, 370, 110);
+        HexerOffset = FVector(620, -135, 110);
+    }
+    else if (Layout.GuardLayout == EARRuinsGuardLayout::Barricades)
+    {
+        RaiderOffset = FVector(-525, -215, 110);
+        HexerOffset = FVector(410, 620, 110);
+    }
     const FVector EliteAt = Center(Id(EARBranchRoom::Elite)) + FVector(0, 0, 110);
     const FVector CacheAt = Center(Id(EARBranchRoom::Cache)) + FVector(-180, -140, 110);
-    auto* Guard = Mode->SpawnExpeditionEnemy(Mode->EnemyClass, GuardAt + FVector(-240, -95, 110), Center(0), NAME_None, Tier);
-    auto* Hexer = Mode->SpawnExpeditionEnemy(Mode->RangedEnemyClass, GuardAt + FVector(255, 260, 110), Center(0), NAME_None, Tier);
+    auto* Guard = Mode->SpawnExpeditionEnemy(Mode->EnemyClass, GuardAt + RaiderOffset, Center(0), NAME_None, Tier);
+    auto* Hexer = Mode->SpawnExpeditionEnemy(Mode->RangedEnemyClass, GuardAt + HexerOffset, Center(0), NAME_None, Tier);
     auto* Elite = Mode->SpawnExpeditionEnemy(Mode->EliteEnemyClass, EliteAt, Center(Id(EARBranchRoom::Junction)), Reward, Tier);
     auto* CacheGuard = Mode->SpawnExpeditionEnemy(bCacheRunes ? Mode->RangedEnemyClass : Mode->EnemyClass,
         CacheAt, Center(Id(EARBranchRoom::Elite)), NAME_None, Tier);
     auto* Boss = bStandalone ? Mode->SpawnExpeditionEnemy(Mode->BossClass.Get(),
         Center(Id(EARBranchRoom::Boss)) + FVector(0, 0, 160), EliteAt, BossReward(), Tier) : nullptr;
+    const bool bRuneSideRoom = Layout.SideRoom == EARRuinsSideRoom::Reliquary;
     AAREnemy* DeepGuard = nullptr;
+    AAREnemy* SideGuard = nullptr;
     if (bStandalone)
     {
         const FVector DeepSite = Center(Id(EARBranchRoom::DeepExit));
         DeepExit = World->SpawnActor<AARPortal>(AARPortal::StaticClass(), DeepSite + FVector(0, 0, 15), FRotator::ZeroRotator);
         DeepGuard = Mode->SpawnExpeditionEnemy(Mode->RangedEnemyClass, DeepSite + FVector(465, 420, 110), DeepSite, NAME_None, Tier);
+
+        const FVector SideSite = Center(Id(EARBranchRoom::SideRoom));
+        SideChest = World->SpawnActor<AARBranchCache>(AARBranchCache::StaticClass(),
+            SideSite + FVector(330, 410, 4), FRotator(0, 180, 0));
+        if (bRuneSideRoom)
+            SideGuard = Mode->SpawnExpeditionEnemy(Mode->RangedEnemyClass,
+                SideSite + FVector(-240, 280, 110), Center(Id(EARBranchRoom::Cache)), NAME_None, Tier);
     }
-    if (Pending.Num() != Layout.Cells.Num() || (bStandalone ? (!Boss || !DeepExit || !DeepGuard) : !Return) ||
+    if (Pending.Num() != Layout.Cells.Num() ||
+        (bStandalone ? (!Boss || !DeepExit || !DeepGuard || !SideChest || (bRuneSideRoom && !SideGuard)) : !Return) ||
         !Shop || !Exit || !Cache || !Guard || !Hexer || !Elite || !CacheGuard)
     {
         for (AActor* Actor : Pending) Actor->Destroy();
-        AActor* Spawned[] = {Return, Shop, Exit, Cache, Guard, Hexer, Elite, CacheGuard, Boss, DeepExit, DeepGuard};
+        AActor* Spawned[] = {Return, Shop, Exit, Cache, Guard, Hexer, Elite, CacheGuard, Boss, DeepExit, DeepGuard, SideChest, SideGuard};
         for (AActor* Actor : Spawned)
             if (IsValid(Actor)) Actor->Destroy();
         Return = nullptr;
@@ -422,6 +510,7 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
         Exit = nullptr;
         DeepExit = nullptr;
         Cache = nullptr;
+        SideChest = nullptr;
         return false;
     }
     if (Return)
@@ -441,6 +530,8 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
     RoomEnemies[Id(EARBranchRoom::Elite)].Add(Elite);
     RoomEnemies[Id(EARBranchRoom::Cache)].Add(CacheGuard);
     if (Boss) RoomEnemies[Id(EARBranchRoom::Boss)].Add(Boss);
+    if (SideChest) SideChest->Configure(SideGuard, bRuneSideRoom);
+    if (SideGuard) RoomEnemies[Id(EARBranchRoom::SideRoom)].Add(SideGuard);
     if (DeepExit)
     {
         ++Hexer->RuneReward;

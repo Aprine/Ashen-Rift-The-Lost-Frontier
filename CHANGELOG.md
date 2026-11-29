@@ -16,6 +16,19 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.24 — 2026-11-29
+
+### Added
+
+- Random Ruins adds one optional room each run. The path from the shop leads to an abandoned infirmary with two potions, or the path from the storeroom leads to a reliquary where a Hexer guards two runes.
+- The entrance combat hall uses one of three seeded arrangements with different cover and enemy starting positions. The entrance Hexer keeps its guaranteed rune.
+- The route map names the combat hall and shows the side room's reward, guard and claim status. Click its node to track the chest on the HUD. [Side-room notes](Docs/29_Ruins_Side_Rooms.md)
+
+### Validation
+
+- All 19 automated regression cases passed. Checked structural reproducibility across 128 seeds and completed Random Ruins runs on seeds 2, 9 and 12, covering both side rooms and all three halls.
+- The UE4.27.2 Development Editor build and Blueprint compilation passed. Inspected complete 1600 × 900 rendered route maps for both side rooms and included them in the development notes.
+
 ## 0.23 — 2026-11-29
 
 ### Fixed
