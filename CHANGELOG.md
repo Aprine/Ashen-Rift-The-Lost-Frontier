@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.28 — 2026-11-29
+
+### Changed
+
+- Mage basic attacks now use cyan charge, projectile and contact effects. Arcane Burst has a violet sigil, orbiting energy, twin trails and a ground ring that expands after impact.
+- Charge visuals follow animation progress and clear on interruption. Visual meshes have no collision. The spell still resolves through the existing projectile and cover checks. [Mage spell effects](Docs/33_Mage_Spell_Effects.md)
+
+### Validation
+
+- All 22 automated regression cases passed. The Mage-specific case verifies interrupted casts, the original hit volumes, single-target and area damage, and cleanup. The cover regression passed.
+- The UE4.27.2 Development Editor build and Blueprint compilation passed. Rendered and inspected four opaque 1600 × 900 gameplay screenshots.
+
 ## 0.27 — 2026-11-29
 
 ### Changed

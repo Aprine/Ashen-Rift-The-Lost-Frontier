@@ -9,6 +9,7 @@
 #include "ARProfile.h"
 #include "ARGameWidget.h"
 #include "ARCombatFeedback.h"
+#include "ARMageEffects.h"
 #include "ARPreviewAnimInstance.h"
 #include "ARExpeditionSite.h"
 #include "ARBranchWing.h"
@@ -190,6 +191,7 @@ void AARPlayerCharacter::Dodge()
     ConsumeMovementInputVector();
     Movement->StopMovementImmediately();
     SetActorRotation(DodgeDirection.Rotation());
+    ClearMageCharge();
     bPreviewAttack = false;
     if (bPreviewCharacter) PlayPreviewClip(TEXT("Running_A"), true, 0.f, .055f);
     else Feedback->ResetFeedback();
@@ -267,7 +269,12 @@ bool AARPlayerCharacter::StartPreviewAction(EARCombatAction Action, bool bSkill)
     bPreviewContact = false;
     PreviewAim = FRotator(0, Controller ? Controller->GetControlRotation().Yaw : GetActorRotation().Yaw, 0);
     SetActorRotation(PreviewAim);
-    if (Action == EARCombatAction::Cast) PlayPreviewClip(bSkill ? TEXT("Spellcast_Long") : TEXT("Spellcast_Shoot"), false, bSkill ? .8f : .48f, .075f);
+    if (Action == EARCombatAction::Cast)
+    {
+        PlayPreviewClip(bSkill ? TEXT("Spellcast_Long") : TEXT("Spellcast_Shoot"), false, bSkill ? .8f : .48f, .075f);
+        MageCharge = AARMageEffect::Spawn(this, EARMageEffect::Charge, bSkill, GetActorLocation(), FRotator::ZeroRotator);
+        UpdateMageCharge(0.f);
+    }
     else PlayPreviewClip(bSkill ? TEXT("2H_Melee_Attack_Spin") : TEXT("1H_Melee_Attack_Slice_Horizontal"), false, bSkill ? .75f : .46f, .075f);
     Feedback->LastAction = Action;
     if (Action != EARCombatAction::Cast)
@@ -339,10 +346,13 @@ void AARPlayerCharacter::UpdatePreviewAction()
         if (!CanPlay() || State->Phase != EARRunPhase::InDungeon)
         {
             bPreviewAttack = false;
+            ClearMageCharge();
             return;
         }
         const float ContactFraction = PreviewAction == EARCombatAction::Cast ? .60f : .52f;
-        if (!bPreviewContact && Anim->GetCurrentTime() >= PreviewClip->GetPlayLength() * ContactFraction)
+        const float ContactTime = PreviewClip->GetPlayLength() * ContactFraction;
+        if (MageCharge.IsValid() && ContactTime > 0.f) UpdateMageCharge(Anim->GetCurrentTime() / ContactTime);
+        if (!bPreviewContact && Anim->GetCurrentTime() >= ContactTime)
         {
             bPreviewContact = true;
             SetActorRotation(PreviewAim);
@@ -354,7 +364,11 @@ void AARPlayerCharacter::UpdatePreviewAction()
             default: break;
             }
         }
-        if (!Anim->IsPlaying()) bPreviewAttack = false;
+        if (!Anim->IsPlaying())
+        {
+            bPreviewAttack = false;
+            ClearMageCharge();
+        }
         return;
     }
     if (PreviewClip == PreviewClips.FindRef(TEXT("Hit_A")) && Anim->IsPlaying()) return;
@@ -488,6 +502,7 @@ void AARPlayerCharacter::Tick(float DeltaSeconds)
 }
 void AARPlayerCharacter::Damaged()
 {
+    ClearMageCharge();
     DodgeTimeRemaining = 0.f;
     if (bPreviewCharacter && !Health->bDead)
     {
@@ -505,6 +520,7 @@ void AARPlayerCharacter::Damaged()
 }
 void AARPlayerCharacter::Died()
 {
+    ClearMageCharge();
     DodgeTimeRemaining = 0.f;
     if (bPreviewCharacter)
     {
@@ -741,6 +757,7 @@ void AARPrototypeGameMode::ClearRunActors()
     for (TActorIterator<AAREnemy> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARLoot> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARSpell> It(GetWorld()); It; ++It) It->Destroy();
+    for (TActorIterator<AARMageEffect> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARBlastZone> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARRuinsAltar> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARRuinsTreatment> It(GetWorld()); It; ++It) It->Destroy();

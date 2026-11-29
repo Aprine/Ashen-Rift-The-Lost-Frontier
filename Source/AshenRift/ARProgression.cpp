@@ -3,9 +3,13 @@
 #include "ARInventoryComponent.h"
 #include "AREquipmentComponent.h"
 #include "ARCombatFeedback.h"
+#include "ARMageEffects.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 #include "ARRunGameInstance.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/PointLightComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -36,6 +40,7 @@ bool AARPlayerCharacter::SelectClass(EARPlayerClass Class)
 }
 void AARPlayerCharacter::ResetCombatForRun()
 {
+    ClearMageCharge();
     bPreviewAttack = false;
     NextDodgeTime = DodgeTimeRemaining = 0.f;
     Feedback->ResetFeedback();
@@ -63,8 +68,32 @@ void AARPlayerCharacter::OptionTwo()
 }
 float AARPlayerCharacter::SkillRemaining() const
 { return FMath::Max(0.f, NextSkillTime - GetWorld()->GetTimeSeconds()); }
+FVector AARPlayerCharacter::MageVisualHand() const
+{
+    static const FName HandName(TEXT("hand_r"));
+    if (bPreviewCharacter && GetMesh()->DoesSocketExist(HandName))
+        return GetMesh()->GetSocketLocation(HandName) + GetActorForwardVector() * 37.f + FVector(0, 0, 12);
+    return GetActorLocation() + GetActorForwardVector() * 45.f + FVector(0, 0, 22);
+}
+
+void AARPlayerCharacter::UpdateMageCharge(float Progress)
+{
+    if (auto* Effect = MageCharge.Get())
+    {
+        const float FootOffset = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 16.f;
+        Effect->SetCharge(Progress, GetActorLocation() - FVector(0, 0, FootOffset), MageVisualHand());
+    }
+}
+
+void AARPlayerCharacter::ClearMageCharge()
+{
+    if (auto* Effect = MageCharge.Get()) Effect->Destroy();
+    MageCharge.Reset();
+}
+
 void AARPlayerCharacter::FireSpell(bool bHeavy)
 {
+    ClearMageCharge();
     const float Cost = bHeavy ? 30.f : 8.f;
     if (Mana < Cost) { ShowNotice(TEXT("Not enough mana")); return; }
     const FRotator Aim(0, !bPreviewCharacter && Controller ? Controller->GetControlRotation().Yaw : GetActorRotation().Yaw, 0);
@@ -77,6 +106,7 @@ void AARPlayerCharacter::FireSpell(bool bHeavy)
     Spell->BurstRadius = bHeavy ? 230.f : 0.f;
     Mana -= Cost;
     UGameplayStatics::FinishSpawningActor(Spell, SpawnTransform);
+    AARMageEffect::Spawn(this, EARMageEffect::Release, bHeavy, MageVisualHand(), Aim);
     if (!bPreviewCharacter) Feedback->PlayAction(EARCombatAction::Cast);
     if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->PlayCue(EARFeedbackCue::Cast, GetActorLocation());
     if (bHeavy) NextSkillTime = GetWorld()->GetTimeSeconds() + 6;
@@ -119,6 +149,8 @@ void AARPlayerCharacter::ResolveWhirlwind()
 
 AARSpell::AARSpell()
 {
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickGroup = TG_PostPhysics;
     Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
     RootComponent = Collision;
     Collision->InitSphereRadius(16);
@@ -131,8 +163,22 @@ AARSpell::AARSpell()
     Mesh->SetupAttachment(RootComponent);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     Mesh->SetStaticMesh(Sphere.Object);
-    Mesh->SetRelativeScale3D(FVector(.32f));
+    Mesh->SetRelativeScale3D(FVector(.53f, .20f, .20f));
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetCanEverAffectNavigation(false);
+    Mesh->SetCastShadow(false);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> CoreMaterial(
+        TEXT("/Game/AshenRift/Materials/M_ARImpact.M_ARImpact"));
+    Mesh->SetMaterial(0, CoreMaterial.Object);
+
+    Trail = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("ArcaneTrail"));
+    Trail->SetupAttachment(RootComponent);
+    Trail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Trail->SetCanEverAffectNavigation(false);
+    Trail->SetCastShadow(false);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> TrailMaterial(
+        TEXT("/Game/AshenRift/Materials/M_ARMageVFX.M_ARMageVFX"));
+    Trail->SetMaterial(0, TrailMaterial.Object);
     Movement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Movement"));
     Movement->UpdatedComponent = Collision;
     Movement->InitialSpeed = 1300;
@@ -140,11 +186,10 @@ AARSpell::AARSpell()
     Movement->ProjectileGravityScale = 0;
     Movement->bRotationFollowsVelocity = true;
     Movement->Velocity = FVector(1, 0, 0);
-    auto* Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
-    Light->SetupAttachment(RootComponent);
-    Light->SetIntensity(1500);
-    Light->SetAttenuationRadius(220);
-    Light->SetLightColor(FLinearColor(.1f, .45f, 1));
+    Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
+    Glow->SetupAttachment(RootComponent);
+    Glow->SetCastShadows(false);
+    Glow->SetAttenuationRadius(220);
     InitialLifeSpan = 2.5f;
 }
 void AARSpell::BeginPlay()
@@ -156,8 +201,25 @@ void AARSpell::BeginPlay()
         if (*It != this && It->GetOwner() == GetOwner())
         { Collision->IgnoreActorWhenMoving(*It, true); It->Collision->IgnoreActorWhenMoving(this, true); }
     Collision->OnComponentHit.AddDynamic(this, &AARSpell::Hit);
-    if (BurstRadius > 0) { Collision->SetSphereRadius(26); Mesh->SetRelativeScale3D(FVector(.52f)); }
-    if (auto* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/AshenRift/Materials/M_Arcane.M_Arcane"))) Mesh->SetMaterial(0, Material);
+    const bool bHeavy = BurstRadius > 0.f;
+    if (bHeavy)
+    {
+        Collision->SetSphereRadius(26);
+        Mesh->SetRelativeScale3D(FVector(.73f, .32f, .32f));
+    }
+    const FLinearColor Color = AARMageEffect::Tint(bHeavy);
+    if (auto* Core = Mesh->CreateDynamicMaterialInstance(0)) Core->SetVectorParameterValue(TEXT("Color"), Color * 2.1f);
+    Glow->SetLightColor(Color);
+    Glow->SetIntensity(bHeavy ? 960.f : 550.f);
+    LaunchPoint = GetActorLocation();
+    AARMageEffect::DrawTrail(*Trail, bHeavy, 0.f, 0.f);
+}
+
+void AARSpell::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    TrailAge += DeltaSeconds;
+    AARMageEffect::DrawTrail(*Trail, BurstRadius > 0.f, FVector::Dist(LaunchPoint, GetActorLocation()), TrailAge);
 }
 void AARSpell::Hit(UPrimitiveComponent*, AActor* Other, UPrimitiveComponent*, FVector, const FHitResult& Result)
 {
@@ -167,7 +229,21 @@ void AARSpell::Hit(UPrimitiveComponent*, AActor* Other, UPrimitiveComponent*, FV
     const auto* State = GetRun(this);
     if (Player && Player->CanPlay() && State && State->Phase == EARRunPhase::InDungeon)
     {
-        AARImpactEffect::Spawn(this, Result.ImpactPoint, 0, FLinearColor(.15f, .65f, 1));
+        const bool bHeavy = BurstRadius > 0.f;
+        const FVector Impact = Result.ImpactPoint + Result.ImpactNormal * 2.f;
+        float FloorOffset = 0.f;
+        if (bHeavy)
+        {
+            FCollisionQueryParams FloorQuery(SCENE_QUERY_STAT(ARMageImpactFloor), false, this);
+            FloorQuery.AddIgnoredActor(Player);
+            if (Other) FloorQuery.AddIgnoredActor(Other);
+            FHitResult Floor;
+            if (GetWorld()->LineTraceSingleByChannel(Floor, Impact + FVector(0, 0, 25),
+                Impact - FVector(0, 0, 260), ECC_Visibility, FloorQuery))
+                FloorOffset = Floor.ImpactPoint.Z - Impact.Z + 15.f;
+        }
+        AARMageEffect::Spawn(this, EARMageEffect::Impact, bHeavy, Impact, GetActorRotation(),
+            BurstRadius, FloorOffset);
         if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->PlayCue(BurstRadius > 0 ? EARFeedbackCue::Blast : EARFeedbackCue::Hit, Result.ImpactPoint);
         // Other enemies do not shield a burst; only world geometry blocks it.
         FCollisionQueryParams CoverQuery(SCENE_QUERY_STAT(ARSpellBurst), false, this);

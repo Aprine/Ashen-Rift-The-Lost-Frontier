@@ -7,6 +7,8 @@
 class USphereComponent;
 class UProjectileMovementComponent;
 class UPrimitiveComponent;
+class UProceduralMeshComponent;
+class UPointLightComponent;
 
 UCLASS()
 class ASHENRIFT_API AARSpell : public AActor
@@ -15,12 +17,17 @@ class ASHENRIFT_API AARSpell : public AActor
 public:
     AARSpell();
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
     UPROPERTY(VisibleAnywhere) USphereComponent* Collision;
     UPROPERTY(VisibleAnywhere) UStaticMeshComponent* Mesh;
     UPROPERTY(VisibleAnywhere) UProjectileMovementComponent* Movement;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Damage = 18;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float BurstRadius = 0;
 private:
+    UPROPERTY(VisibleAnywhere) UProceduralMeshComponent* Trail;
+    UPROPERTY(VisibleAnywhere) UPointLightComponent* Glow;
+    FVector LaunchPoint = FVector::ZeroVector;
+    float TrailAge = 0.f;
     bool bResolved = false;
     UFUNCTION() void Hit(UPrimitiveComponent* Component, AActor* Other, UPrimitiveComponent* OtherComponent, FVector Impulse, const FHitResult& Result);
 };

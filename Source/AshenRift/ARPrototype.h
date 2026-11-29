@@ -12,6 +12,7 @@ class UStaticMeshComponent;
 class USpringArmComponent;
 class UCameraComponent;
 class AARBoss;
+class AARMageEffect;
 class AARShop;
 class UAREquipmentComponent;
 class UARGameWidget;
@@ -96,6 +97,10 @@ private:
     void OptionOne();
     void OptionTwo();
     void FireSpell(bool bHeavy);
+    void ClearMageCharge();
+    void UpdateMageCharge(float Progress);
+    FVector MageVisualHand() const;
+    TWeakObjectPtr<AARMageEffect> MageCharge;
     void ResolveSlash();
     void ResolveWhirlwind();
     bool StartPreviewAction(EARCombatAction Action, bool bSkill);
