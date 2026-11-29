@@ -2,7 +2,7 @@
 
 Version entries describe the implemented prototype and its recorded validation. Dates below follow the project development notes. New versions must update this file and both README language versions in the same change.
 
-## Unreleased
+## Unreleased\n\n### Screenshot repairs\n\n- Replaced eleven documentation PNGs with opaque copies of their original Unreal Engine frames. The full scene is visible on GitHub, including the Classic camp and dungeon, the Ember Altar warning and the infirmary treatment table. All screenshot paths and original RGB values are preserved.
 
 ### Documentation and repository preparation
 
