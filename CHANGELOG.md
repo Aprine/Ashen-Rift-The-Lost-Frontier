@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.30 — 2026-11-29
+
+### Changed
+
+- The Ember Altar has a fixed red toothed rim at its damage boundary and a separate filling countdown ring. A final cue and expanding wave mark the release.
+- The live HUD tells players whether they are inside or outside the rim, and keeps the countdown visible when nearby prompts compete for space. [Ember Altar feedback](Docs/35_Ember_Altar_Feedback.md)
+
+### Validation
+
+- All 23 automated regression cases passed. The Altar case verified locations 3 cm inside and outside the rim, overlapping warnings, visual cleanup, all three tiers, and extraction payout.
+- The UE4.27.2 Development Editor build and Blueprint compilation passed. Two opaque 1600 × 900 screenshots show the simultaneous warnings and the release.
+
 ## 0.29 — 2026-11-29
 
 ### Changed

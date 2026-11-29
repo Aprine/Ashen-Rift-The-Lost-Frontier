@@ -414,7 +414,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.29 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.30 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -656,11 +656,17 @@ FString UARGameWidget::LabelText(FName Key) const
         if (S->Phase == EARRunPhase::Hub) return TEXT("[B] 营地准备  ·  [1/2] 选择职业  ·  [E] 出发");
         if (S->Phase == EARRunPhase::Extracting) return FString::Printf(TEXT("正在撤离 %.1f 秒  ·  离开传送阵或受伤会中断"), P->ExtractionRemaining());
         if (S->Phase == EARRunPhase::Result || S->Phase == EARRunPhase::Settling) return TEXT("[R] 返回营地或重试保存");
+        const AARRuinsAltar* NearbyAltar = nullptr;
+        for (TActorIterator<AARRuinsAltar> It(GetWorld()); It; ++It)
+        {
+            if (!It->ShowsPrompt(P)) continue;
+            if (It->IsCharging()) return It->Prompt(P);
+            NearbyAltar = *It;
+        }
         for (TActorIterator<AARShop> It(GetWorld()); It; ++It) if (It->CanTrade(P)) return TEXT("[E] 与商人交易  ·  使用本局金币补给");
         for (TActorIterator<AARBranchCache> It(GetWorld()); It; ++It)
             if (It->IsNearby(P)) return TEXT("[E] ") + It->Prompt();
-        for (TActorIterator<AARRuinsAltar> It(GetWorld()); It; ++It)
-            if (It->ShowsPrompt(P)) return It->Prompt();
+        if (NearbyAltar) return NearbyAltar->Prompt(P);
         for (TActorIterator<AARRuinsTreatment> It(GetWorld()); It; ++It)
             if (It->IsNearby(P)) return It->Prompt(P);
         for (TActorIterator<AARExpeditionPassage> It(GetWorld()); It; ++It)

@@ -3,15 +3,18 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "ProceduralMeshComponent.h"
 #include "UnrealClient.h"
 #include "../ARBranchWing.h"
+#include "../AREnemyVariants.h"
 #include "../ARGameWidget.h"
 #include "../ARHealthComponent.h"
 #include "../ARProfile.h"
@@ -24,7 +27,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FARRuinsAltarTest, "AshenRift.Integration.Ruins
 
 namespace
 {
-    enum class EAltarStep { Town, Enter, Approach, Warn, Miss, Charge, Dodge, Resolve, Result };
+    enum class EAltarStep { Town, Enter, Approach, Warn, Overlap, Miss, Impact, CoolOff, Charge, Edge, Dodge, Resolve, Result };
 
     class FARTestAltar : public IAutomationLatentCommand
     {
@@ -50,6 +53,7 @@ namespace
                 !State->GetProfileSlot().StartsWith(TEXT("AshenRift_Automation_"))) return false;
             auto* UI = HUD->GameUI;
             const float Now = World->GetTimeSeconds();
+            if (FScreenshotRequest::IsScreenshotRequested()) return false;
 
             switch (Step)
             {
@@ -98,38 +102,88 @@ namespace
 
             case EAltarStep::Approach:
                 if (Now < WaitUntil) return false;
-                if (FParse::Param(FCommandLine::Get(), TEXT("ARCaptureAltar")))
+                if (bCapture)
                 {
-                    PC->SetControlRotation(FRotator(-48.f, 0.f, 0.f));
-                    Player->CameraBoom->TargetArmLength = 640.f;
+                    auto* Camera = World->SpawnActor<ACameraActor>();
+                    if (!Test.TestNotNull(TEXT("Spawn the altar capture camera"), Camera)) return true;
+                    const FVector ViewOffset(90, 800, 835);
+                    const FVector Focus = Altar->GetActorLocation() + FVector(95, 0, 24);
+                    Camera->GetCameraComponent()->SetFieldOfView(62.f);
+                    Camera->SetActorLocationAndRotation(Focus + ViewOffset, (-ViewOffset).Rotation());
+                    PC->SetViewTarget(Camera);
                 }
                 BaseHealth = Player->Health->CurrentHealth;
                 Player->Interact();
                 if (!Test.TestTrue(TEXT("Activation gives two seconds of warning without applying damage"),
                     Altar->IsCharging() && FMath::IsNearlyEqual(Altar->SecondsRemaining(), 2.f, .02f) &&
-                    Player->Health->CurrentHealth == BaseHealth && State->RunRunes == 2)) return true;
+                    Player->Health->CurrentHealth == BaseHealth && State->RunRunes == 2 &&
+                    UI->LabelText(TEXT("HudContext")).Contains(TEXT("圈内")))) return true;
+                if (!Test.TestTrue(TEXT("The warning's outer vertices match the damage radius"),
+                    Altar->FindComponentByClass<UProceduralMeshComponent>()->IsVisible() &&
+                    FMath::IsNearlyEqual(VisualRadius(), AARRuinsAltar::PulseRadius, .05f))) return true;
                 Step = EAltarStep::Warn;
                 break;
 
             case EAltarStep::Warn:
-                if (Altar->SecondsRemaining() > .85f || FScreenshotRequest::IsScreenshotRequested()) return false;
-                if (!bCaptured && FParse::Param(FCommandLine::Get(), TEXT("ARCaptureAltar")))
-                {
-                    bCaptured = true;
-                    FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RuinsAltar025.png")), true, false);
-                    return false;
-                }
-                Place(*Player, *PC, Altar->GetActorLocation() + FVector(AARRuinsAltar::PulseRadius + 75.f, 0, 105));
+                if (Altar->SecondsRemaining() > .8f) return false;
+                Hexer = World->SpawnActor<AARRangedEnemy>(AARRangedEnemy::StaticClass(),
+                    Altar->GetActorLocation() + FVector(450, 135, 106), FRotator(0, 180, 0));
+                if (!Test.TestNotNull(TEXT("Spawn a Hexer to check simultaneous warnings"), Hexer.Get())) return true;
+                Step = EAltarStep::Overlap;
+                break;
+
+            case EAltarStep::Overlap:
+                if (Altar->SecondsRemaining() > .48f) return false;
+                if (!Test.TestTrue(TEXT("Both the altar and Hexer warn in the same frame"),
+                    Altar->IsCharging() && Hexer->bWindingAttack &&
+                    Hexer->FindComponentByClass<UProceduralMeshComponent>()->IsVisible() &&
+                    FMath::IsNearlyEqual(VisualRadius(), AARRuinsAltar::PulseRadius, .05f))) return true;
+                Capture(TEXT("Altar030_Overlap.png"));
+                Hexer->SetActorTickEnabled(false);
                 Step = EAltarStep::Miss;
                 break;
 
             case EAltarStep::Miss:
+                if (Hexer.IsValid())
+                {
+                    Hexer->Destroy();
+                    Place(*Player, *PC, Altar->GetActorLocation() + FVector(AARRuinsAltar::PulseRadius + 3.f, 0, 105));
+                    if (!Test.TestTrue(TEXT("Just beyond the rim the live HUD switches to the safe side"),
+                        UI->LabelText(TEXT("HudContext")).Contains(TEXT("圈外安全")))) return true;
+                }
                 if (Altar->IsCharging()) return false;
-                if (!Test.TestTrue(TEXT("Leaving the marked area avoids both damage and payout"), !Altar->IsSpent() &&
+                if (!Test.TestTrue(TEXT("Standing just beyond the rim avoids both damage and payout"), !Altar->IsSpent() &&
                     Player->Health->CurrentHealth == BaseHealth && State->RunRunes == 2)) return true;
+                WaitUntil = Now + .13f;
+                Step = EAltarStep::Impact;
+                break;
+
+            case EAltarStep::Impact:
+                if (Now < WaitUntil) return false;
+                if (!Test.TestTrue(TEXT("The visible pulse stays inside the radius after the hit resolves"),
+                    Altar->FindComponentByClass<UProceduralMeshComponent>()->IsVisible() &&
+                    FMath::IsNearlyEqual(VisualRadius(), AARRuinsAltar::PulseRadius, .05f))) return true;
+                Capture(TEXT("Altar030_Impact.png"));
+                WaitUntil = Now + .42f;
+                Step = EAltarStep::CoolOff;
+                break;
+
+            case EAltarStep::CoolOff:
+                if (Now < WaitUntil) return false;
+                if (!Test.TestFalse(TEXT("An expired pulse leaves no visible hazard"),
+                    Altar->FindComponentByClass<UProceduralMeshComponent>()->IsVisible())) return true;
+                PC->SetViewTarget(Player);
                 Place(*Player, *PC, Altar->GetActorLocation() + FVector(-120, 0, 105));
                 WaitUntil = Now + .25f;
                 Step = EAltarStep::Charge;
+                break;
+
+            case EAltarStep::Edge:
+                if (Altar->SecondsRemaining() > .18f) return false;
+                Place(*Player, *PC, Altar->GetActorLocation() + FVector(-AARRuinsAltar::PulseRadius + 3.f, 0, 105));
+                if (!Test.TestTrue(TEXT("The live HUD still warns just inside the rim"),
+                    UI->LabelText(TEXT("HudContext")).Contains(TEXT("圈内")))) return true;
+                Step = EAltarStep::Resolve;
                 break;
 
             case EAltarStep::Charge:
@@ -138,7 +192,7 @@ namespace
                 BaseHealth = Player->Health->CurrentHealth;
                 Player->Interact();
                 if (!Test.TestTrue(TEXT("The altar starts its warning"), Altar->IsCharging())) return true;
-                Step = Tier == 2 ? EAltarStep::Dodge : EAltarStep::Resolve;
+                Step = Tier == 1 ? EAltarStep::Edge : Tier == 2 ? EAltarStep::Dodge : EAltarStep::Resolve;
                 break;
 
             case EAltarStep::Dodge:
@@ -191,6 +245,22 @@ namespace
         }
 
     private:
+        float VisualRadius() const
+        {
+            auto* Shape = Altar->FindComponentByClass<UProceduralMeshComponent>();
+            const auto* Section = Shape->GetProcMeshSection(0);
+            float Furthest = 0.f;
+            if (Section)
+                for (const auto& Vertex : Section->ProcVertexBuffer)
+                    Furthest = FMath::Max(Furthest, Vertex.Position.SizeSquared2D());
+            return FMath::Sqrt(Furthest);
+        }
+
+        void Capture(const TCHAR* File) const
+        {
+            if (bCapture) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, true, false);
+        }
+
         static void Place(AARPlayerCharacter& Player, APlayerController& PC, FVector Position)
         {
             Player.GetCharacterMovement()->StopMovementImmediately();
@@ -202,13 +272,14 @@ namespace
         FAutomationTestBase& Test;
         TWeakObjectPtr<AARExpeditionBranchWing> Wing;
         TWeakObjectPtr<AARRuinsAltar> Altar;
+        TWeakObjectPtr<AARRangedEnemy> Hexer;
         EAltarStep Step = EAltarStep::Town;
         const double Deadline = FPlatformTime::Seconds() + 75.;
         float BaseHealth = 0.f;
         float WaitUntil = 0.f;
         int32 Tier = 1;
         int32 Banked = 0;
-        bool bCaptured = false;
+        const bool bCapture = FParse::Param(FCommandLine::Get(), TEXT("ARCaptureAltar"));
     };
 }
 

@@ -6,8 +6,8 @@
 
 class AARBranchCache;
 class AARPlayerCharacter;
-class UARWardenTelegraph;
 class UPointLightComponent;
+class UProceduralMeshComponent;
 class UStaticMeshComponent;
 
 UCLASS()
@@ -22,7 +22,7 @@ public:
     bool IsNearby(const AARPlayerCharacter* Player) const;
     bool ShowsPrompt(const AARPlayerCharacter* Player) const;
     bool Activate(AARPlayerCharacter* Player);
-    FString Prompt() const;
+    FString Prompt(const AARPlayerCharacter* Player) const;
     FString MapStatus() const;
     bool IsCharging() const { return ChargingUntil > 0.f; }
     bool IsSpent() const { return bSpent; }
@@ -33,16 +33,22 @@ private:
     bool HasClaimedBaseReward() const;
     bool IsWithin(const AARPlayerCharacter* Player, float Radius) const;
     void FinishCharge();
+    void HideWarning();
+    void DrawCharge(float Progress);
+    void DrawPulse(float Progress);
     void Resolve();
 
     UPROPERTY(VisibleAnywhere) UStaticMeshComponent* Plate;
     UPROPERTY(VisibleAnywhere) UPointLightComponent* Glow;
-    UPROPERTY(VisibleAnywhere) UARWardenTelegraph* Warning;
+    UPROPERTY(VisibleAnywhere) UProceduralMeshComponent* Warning;
 
     TWeakObjectPtr<AARBranchCache> Chest;
     TWeakObjectPtr<AARPlayerCharacter> Activator;
     float ChargingUntil = 0.f;
+    float PulseEndsAt = 0.f;
+    float FloorOffset = 0.f;
     float Damage = 20.f;
     int32 BonusRunes = 1;
     bool bSpent = false;
+    bool bFinalCuePlayed = false;
 };
