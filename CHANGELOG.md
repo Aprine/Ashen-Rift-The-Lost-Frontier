@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.34 — 2026-11-29
+
+### Added
+
+- Original stereo ambience for town and the dungeon, with a gentler ambience level during the extraction countdown. [Audio atmosphere](Docs/39_Soundscape_and_Audio_Settings.md)
+- The main and pause menus expose a master toggle and separate sliders for ambience and combat/interface sounds. The two levels and master toggle are saved locally.
+
+### Validation
+
+- The UE4.27.2 Development Editor build, Blueprint compilation and all 26 automated regressions passed.
+- The offline UE4 audio renderer recorded both stereo loops and verified the map transition, volume controls, master mute, extraction ducking and recovery after cancelling. The rendered settings screenshot is a full 1600 × 900 RGB frame.
+
 ## 0.33 — 2026-11-29
 
 ### Added

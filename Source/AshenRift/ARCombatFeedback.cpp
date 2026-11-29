@@ -98,10 +98,11 @@ void UARFeedbackSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     Attenuation->Attenuation.bAttenuate = true;
     Attenuation->Attenuation.AttenuationShapeExtents = FVector(600);
     Attenuation->Attenuation.FalloffDistance = 1800;
+    InitializeSoundscape();
 }
 void UARFeedbackSubsystem::Deinitialize()
 {
-    SetSoundEnabled(false);
+    ShutdownSoundscape();
     Sounds.Empty();
     Animations.Empty();
     EnemyAnimations.Empty();
@@ -112,23 +113,18 @@ void UARFeedbackSubsystem::Deinitialize()
     BossFall = nullptr;
     Super::Deinitialize();
 }
-void UARFeedbackSubsystem::SetSoundEnabled(bool bEnabled)
-{
-    bSoundEnabled = bEnabled;
-    if (!bEnabled) { for (const auto& Voice : Voices) if (Voice.IsValid()) Voice->Stop(); Voices.Empty(); }
-}
 bool UARFeedbackSubsystem::PlayCue(EARFeedbackCue Cue, FVector Location, bool bUI)
 {
     USoundBase* Sound = CueAsset(Cue);
-    if (!bSoundEnabled || !Sound || !GetWorld()) return false;
+    if (!bSoundEnabled || EffectsVolume <= 0.f || !Sound || !GetWorld()) return false;
     const double Now = FPlatformTime::Seconds();
     const double* Last = LastCueAt.Find(Cue);
     if (Last && Now - *Last < .025) return false;
     LastCueAt.Add(Cue, Now);
     Voices.RemoveAll([](const TWeakObjectPtr<UAudioComponent>& Voice) { return !Voice.IsValid() || !Voice->IsPlaying(); });
     if (Voices.Num() >= 12) { if (Voices[0].IsValid()) Voices[0]->Stop(); Voices.RemoveAt(0); }
-    UAudioComponent* Voice = bUI ? UGameplayStatics::SpawnSound2D(this, Sound, .42f) :
-        UGameplayStatics::SpawnSoundAtLocation(this, Sound, Location, FRotator::ZeroRotator, .55f, 1, 0, Attenuation);
+    UAudioComponent* Voice = bUI ? UGameplayStatics::SpawnSound2D(this, Sound, .42f * EffectsVolume) :
+        UGameplayStatics::SpawnSoundAtLocation(this, Sound, Location, FRotator::ZeroRotator, .55f * EffectsVolume, 1, 0, Attenuation);
     if (Voice) Voices.Add(Voice);
     return Voice != nullptr;
 }

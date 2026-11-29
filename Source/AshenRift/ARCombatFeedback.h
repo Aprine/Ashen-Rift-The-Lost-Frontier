@@ -6,6 +6,7 @@
 #include "ARCombatFeedback.generated.h"
 
 class USoundBase;
+class USoundWave;
 class USoundAttenuation;
 class UAnimSequence;
 class UAnimMontage;
@@ -32,6 +33,10 @@ public:
     virtual void Deinitialize() override;
     UPROPERTY(BlueprintReadOnly) bool bSoundEnabled = true;
     UFUNCTION(BlueprintCallable) void SetSoundEnabled(bool bEnabled);
+    float GetEffectsVolume() const { return EffectsVolume; }
+    float GetAmbienceVolume() const { return AmbienceVolume; }
+    void SetEffectsVolume(float Value);
+    void SetAmbienceVolume(float Value);
     UFUNCTION(BlueprintCallable) bool PlayCue(EARFeedbackCue Cue, FVector Location, bool bUI = false);
     USoundBase* CueAsset(EARFeedbackCue Cue) const { return Sounds.FindRef(Cue); }
     UAnimSequence* Animation(EARCombatAction Action) const { return Animations.FindRef(Action); }
@@ -43,6 +48,14 @@ public:
     static UARFeedbackSubsystem* Get(const UObject* Context);
     static bool UsesUpdatedCombat();
 private:
+    void InitializeSoundscape();
+    void ShutdownSoundscape();
+    void StopEffects();
+    void StopAmbience();
+    bool TickSoundscape(float DeltaSeconds);
+    void QueueAudioSettingsSave();
+    void SaveAudioSettings();
+
     UPROPERTY() TMap<EARFeedbackCue, USoundBase*> Sounds;
     UPROPERTY() TMap<EARCombatAction, UAnimSequence*> Animations;
     UPROPERTY() TMap<EARCombatAction, UAnimSequence*> EnemyAnimations;
@@ -52,6 +65,18 @@ private:
     UPROPERTY() UAnimSequence* Fall = nullptr;
     UPROPERTY() UAnimSequence* BossFall = nullptr;
     UPROPERTY() USoundAttenuation* Attenuation = nullptr;
+    UPROPERTY() USoundWave* TownAmbience = nullptr;
+    UPROPERTY() USoundWave* DungeonAmbience = nullptr;
+    UPROPERTY() UAudioComponent* Ambience = nullptr;
+    TWeakObjectPtr<UWorld> AmbienceWorld;
+    FDelegateHandle SoundscapeTick;
+    FString AudioSettingsPath;
+    double SaveAudioAt = 0.;
+    float EffectsVolume = 1.f;
+    float AmbienceVolume = .65f;
+    float AmbienceGain = 0.f;
+    bool bAudioSettingsDirty = false;
+    bool bPlaySoundscape = true;
     TArray<TWeakObjectPtr<UAudioComponent>> Voices;
     TMap<EARFeedbackCue, double> LastCueAt;
 };

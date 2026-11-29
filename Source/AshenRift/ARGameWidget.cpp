@@ -27,6 +27,7 @@
 #include "Components/ButtonSlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
+#include "Components/Slider.h"
 #include "Components/ScaleBox.h"
 #include "Components/Spacer.h"
 #include "Components/ScrollBox.h"
@@ -316,6 +317,41 @@ void UARGameWidget::Gap(UPanelWidget* Parent, float Height)
     Space->SetSize(FVector2D(1, Height));
     Parent->AddChild(Space);
 }
+void UARGameWidget::BuildAudioControls()
+{
+    auto* Audio = UARFeedbackSubsystem::Get(this);
+    if (!Audio) return;
+    const auto AddSlider = [this](FName LabelKey, float Value)
+    {
+        auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+        ModalBody->AddChild(Row);
+        Text(Row, FString(), 16, Cyan, LabelKey);
+        auto* Space = WidgetTree->ConstructWidget<USizeBox>();
+        Space->SetHeightOverride(29);
+        auto* Slot = Row->AddChildToHorizontalBox(Space);
+        Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* Slider = WidgetTree->ConstructWidget<USlider>();
+        Slider->SetSliderBarColor(FLinearColor(.27f, .40f, .46f));
+        Slider->SetSliderHandleColor(Gold);
+        Slider->SetStepSize(.05f);
+        Slider->SetValue(Value);
+        Space->AddChild(Slider);
+        return Slider;
+    };
+    AddSlider(TEXT("EffectsVolumeLabel"), Audio->GetEffectsVolume())
+        ->OnValueChanged.AddDynamic(this, &UARGameWidget::EffectsVolumeChanged);
+    AddSlider(TEXT("AmbienceVolumeLabel"), Audio->GetAmbienceVolume())
+        ->OnValueChanged.AddDynamic(this, &UARGameWidget::AmbienceVolumeChanged);
+    Button(ModalBody, FString(), TEXT("Sound"), 0, TEXT("SoundLabel"));
+}
+void UARGameWidget::EffectsVolumeChanged(float Value)
+{
+    if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->SetEffectsVolume(Value);
+}
+void UARGameWidget::AmbienceVolumeChanged(float Value)
+{
+    if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->SetAmbienceVolume(Value);
+}
 UBorder* UARGameWidget::Panel(UCanvasPanel* Parent, FVector2D Position, FVector2D Size, FLinearColor Color)
 {
     auto* Border = WidgetTree->ConstructWidget<UBorder>();
@@ -393,6 +429,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
     const bool bSide = Screen == EARUIScreen::Inventory || Screen == EARUIScreen::Shop;
     Dimmer->SetBrushColor(FLinearColor(.003f, .006f, .012f, bSide ? .3f : .7f));
     FVector2D Size = bLarge ? FVector2D(1060, 640) : bSide ? FVector2D(500, 660) : FVector2D(640, 600);
+    if (Screen == EARUIScreen::MainMenu) Size.Y = 680;
     if (Screen == EARUIScreen::Camp) Size.Y = 684;
     if (Screen == EARUIScreen::BranchMap && OpenBranch.IsValid() && OpenBranch->bStandalone)
         Size.Y = IsValid(OpenBranch->RuinsAltar()) || IsValid(OpenBranch->RuinsTreatment()) ? 684 : 660;
@@ -414,9 +451,9 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Text(ModalBody, TEXT("死亡会失去本局物品；仓库中未携带的装备与永久天赋会保留。"), 16, Muted);
         Text(ModalBody, TEXT("WASD 移动 · 鼠标观察 · 左键攻击 · F 技能 · Q 药水 · Esc 暂停"), 15, Muted);
         Gap(ModalBody, 16);
-        Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
+        BuildAudioControls();
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.33 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.34 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -549,7 +586,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Text(ModalBody, TEXT("WASD 移动 · 鼠标观察 · 空格跳跃 · Shift 闪避\n左键攻击 · F 职业技能 · Q 药水\nE 交互 / 撤离 · Tab 背包 · Z/X/C 装卸\n营地 B 准备 · 1/2 选职业 · T/Y 天赋"), 17, Muted);
         Gap(ModalBody, 18);
         Text(ModalBody, TEXT("退出时不会保存未撤离物品，已带入装备不会退还。"), 16, Gold);
-        Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
+        BuildAudioControls();
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
     }
     ApplyInputMode();
@@ -638,7 +675,15 @@ FString UARGameWidget::LabelText(FName Key) const
     const int32 BankGold = S->Profile ? S->Profile->BankGold : 0;
     const int32 BankRunes = S->Profile ? S->Profile->BankRunes : 0;
     const FString K = Key.ToString();
-    if (Key == TEXT("SoundLabel")) { auto* Audio = UARFeedbackSubsystem::Get(this); return Audio && Audio->bSoundEnabled ? TEXT("音效：开启  ·  点击关闭") : TEXT("音效：关闭  ·  点击开启"); }
+    if (Key == TEXT("SoundLabel") || Key == TEXT("EffectsVolumeLabel") || Key == TEXT("AmbienceVolumeLabel"))
+    {
+        const auto* Audio = UARFeedbackSubsystem::Get(this);
+        if (!Audio) return FString();
+        if (Key == TEXT("SoundLabel")) return Audio->bSoundEnabled ? TEXT("总声音：开启") : TEXT("总声音：静音");
+        const bool bEffects = Key == TEXT("EffectsVolumeLabel");
+        return FString::Printf(TEXT("%s  %d%%"), bEffects ? TEXT("战斗与界面音效") : TEXT("环境声"),
+            FMath::RoundToInt(100.f * (bEffects ? Audio->GetEffectsVolume() : Audio->GetAmbienceVolume())));
+    }
     auto ItemList = [](const TMap<FName, int32>& Items)
     {
         TArray<FName> Keys; Items.GetKeys(Keys); Keys.Sort(FNameLexicalLess());

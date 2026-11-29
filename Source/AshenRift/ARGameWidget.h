@@ -84,6 +84,9 @@ private:
     float NextRouteUpdate = 0.f;
     void BuildRoot();
     void BuildBranchMap();
+    void BuildAudioControls();
+    UFUNCTION() void EffectsVolumeChanged(float Value);
+    UFUNCTION() void AmbienceVolumeChanged(float Value);
     void UpdateRouteGuidance(AARPlayerCharacter* P, const UARRunGameInstance* State);
     void BuildScreen(EARUIScreen Screen);
     void ApplyInputMode();
