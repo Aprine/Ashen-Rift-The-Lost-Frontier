@@ -3,8 +3,6 @@
 #include "ARRunGameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 
 void AARPrototypeHUD::BeginPlay()
 {
@@ -16,7 +14,7 @@ void AARPrototypeHUD::BeginPlay()
         {
             // Gameplay regressions skip the initial menu but still exercise the real UI.
             const auto* State = GetGameInstance<UARRunGameInstance>();
-            GameUI->InitializeMenu(!FParse::Param(FCommandLine::Get(), TEXT("ARTestProfile")) && (!State || !State->bHasDepartedTown));
+            GameUI->InitializeMenu(!State || (State->UsesSaveSlotPicker() && !State->bHasDepartedTown));
             GameUI->AddToViewport();
         }
     }

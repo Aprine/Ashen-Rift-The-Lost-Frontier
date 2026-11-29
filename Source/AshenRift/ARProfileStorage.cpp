@@ -31,6 +31,11 @@ namespace
         return SlotPath(Slot + TEXT("_Backup"));
     }
 
+    FString DeletionPath(const FString& Slot)
+    {
+        return SlotPath(Slot) + TEXT(".deleted");
+    }
+
     UARProfile* ReadProfile(const FString& Path, TArray<uint8>& Data)
     {
         if (!FFileHelper::LoadFileToArray(Data, *Path, FILEREAD_Silent) || Data.Num() == 0) return nullptr;
@@ -70,6 +75,8 @@ namespace
         FObjectAndNameAsStringProxyArchive Archive(Reader, false);
         Profile->Serialize(Archive);
         if (Archive.IsError() || Reader.IsError() || !Reader.AtEnd() || Profile->SaveVersion != 1 ||
+            Profile->PlaySeconds < 0 || Profile->LastSavedUtc.GetTicks() < 0 ||
+            Profile->LastSavedUtc > FDateTime::MaxValue() ||
             Profile->BankGold < 0 || Profile->BankRunes < 0 || Profile->HighestExpeditionTier < 1 ||
             Profile->HighestExpeditionTier > UARRunGameInstance::MaxExpeditionTier) return nullptr;
 
@@ -103,18 +110,23 @@ namespace
     }
 }
 
-UARProfile* ARProfileStorage::Load(const FString& Slot, bool& bFoundSave, bool& bRecoveredBackup)
+UARProfile* ARProfileStorage::Load(const FString& Slot, bool& bFoundSave, bool& bRecoveredBackup, FDateTime* EditedUtc)
 {
     TArray<uint8> Data;
     const FString Primary = SlotPath(Slot);
     const FString Backup = BackupPath(Slot);
     IFileManager& Files = IFileManager::Get();
-    bFoundSave = Files.FileExists(*Primary) || Files.FileExists(*Backup);
+    bFoundSave = !Files.FileExists(*DeletionPath(Slot)) && (Files.FileExists(*Primary) || Files.FileExists(*Backup));
     bRecoveredBackup = false;
     if (!bFoundSave) return nullptr;
-    if (auto* Profile = ReadProfile(Primary, Data)) return Profile;
+    if (auto* Profile = ReadProfile(Primary, Data))
+    {
+        if (EditedUtc) *EditedUtc = Files.GetTimeStamp(*Primary);
+        return Profile;
+    }
     auto* Profile = ReadProfile(Backup, Data);
     bRecoveredBackup = Profile != nullptr;
+    if (Profile && EditedUtc) *EditedUtc = Files.GetTimeStamp(*Backup);
     return Profile;
 }
 
@@ -126,8 +138,31 @@ bool ARProfileStorage::Write(const FString& Slot, UARProfile* Candidate)
     IPlatformFile& Files = FPlatformFileManager::Get().GetPlatformFile();
     if (!Files.CreateDirectoryTree(*FPaths::GetPath(Primary))) return false;
 
+    const FString Deleted = DeletionPath(Slot);
+    const FString Backup = BackupPath(Slot);
+    if (Files.FileExists(*Deleted))
+    {
+        // Do not publish a fresh profile while a backup from the deleted profile is present.
+        if (Files.FileExists(*Backup) && !Files.DeleteFile(*Backup)) return false;
+        return WriteAndReplace(Primary, Data) && Files.DeleteFile(*Deleted);
+    }
     TArray<uint8> Previous;
     // A failed or corrupt read must never replace the last usable backup.
-    if (ReadProfile(Primary, Previous) && !WriteAndReplace(BackupPath(Slot), Previous)) return false;
+    if (ReadProfile(Primary, Previous) && !WriteAndReplace(Backup, Previous)) return false;
     return WriteAndReplace(Primary, Data);
+}
+
+bool ARProfileStorage::Delete(const FString& Slot)
+{
+    IPlatformFile& Files = FPlatformFileManager::Get().GetPlatformFile();
+    const FString Primary = SlotPath(Slot);
+    const FString Backup = BackupPath(Slot);
+    const FString Deleted = DeletionPath(Slot);
+    if (!Files.FileExists(*Primary) && !Files.FileExists(*Backup)) return true;
+    // Commit deletion before cleanup so interruption cannot restore the backup.
+    const TArray<uint8> Marker = {1};
+    if (!WriteAndReplace(Deleted, Marker)) return false;
+    Files.DeleteFile(*Primary);
+    Files.DeleteFile(*Backup);
+    return true;
 }

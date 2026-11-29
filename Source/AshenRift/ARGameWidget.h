@@ -29,7 +29,7 @@ public:
 };
 
 UENUM(BlueprintType)
-enum class EARUIScreen : uint8 { Game, MainMenu, Pause, Camp, Inventory, Shop, Result, Routes, BranchMap };
+enum class EARUIScreen : uint8 { Game, MainMenu, Pause, Camp, Inventory, Shop, Result, Routes, BranchMap, SaveSlots, ConfirmDeleteSave };
 
 UCLASS(Blueprintable)
 class ASHENRIFT_API UARGameWidget : public UUserWidget
@@ -72,6 +72,9 @@ private:
     UPROPERTY() TMap<FName, UTextBlock*> Labels;
     UPROPERTY() TMap<FName, UARActionButton*> Actions;
     EARUIScreen View = EARUIScreen::Game;
+    EARUIScreen TitleScreen = EARUIScreen::MainMenu;
+    int32 PendingSlotDelete = 0;
+    FString SaveSlotNotice;
     bool bBuilt = false;
     bool bMainMenu = true;
     bool bPaused = false;
@@ -84,6 +87,8 @@ private:
     float NextRouteUpdate = 0.f;
     void BuildRoot();
     void BuildBranchMap();
+    void BuildSaveSlots();
+    void BuildDeleteSave();
     void BuildAudioControls();
     UFUNCTION() void EffectsVolumeChanged(float Value);
     UFUNCTION() void AmbienceVolumeChanged(float Value);

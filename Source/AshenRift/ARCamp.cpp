@@ -1,7 +1,6 @@
 #include "ARRunGameInstance.h"
 #include "ARPrototype.h"
 #include "ARProfile.h"
-#include "ARProfileStorage.h"
 #include "ARHealthComponent.h"
 #include "ARInventoryComponent.h"
 #include "AREquipmentComponent.h"
@@ -28,7 +27,7 @@ bool UARRunGameInstance::PurchaseTalent(FName Talent, AARPlayerCharacter* Player
     auto* Candidate = DuplicateObject<UARProfile>(Profile, this);
     Candidate->BankRunes -= Cost;
     Candidate->TalentRanks.Add(Talent, TalentRank(Talent) + 1);
-    if (!ARProfileStorage::Write(Slot, Candidate))
+    if (!WriteProfile(Candidate))
     { LastError = TEXT("Could not save talent. No runes were spent; retry the purchase."); return false; }
     Profile = Candidate;
     LastError.Empty();
@@ -62,7 +61,7 @@ bool UARRunGameInstance::BuyCampSupply(FName Item, AARPlayerCharacter* Player)
     auto* Candidate = DuplicateObject<UARProfile>(Profile, this);
     Candidate->BankGold -= CampSupplyPrice(Item);
     ++Candidate->Stash.FindOrAdd(Item);
-    if (!ARProfileStorage::Write(Slot, Candidate))
+    if (!WriteProfile(Candidate))
     {
         LastError = TEXT("Could not save camp supply purchase. Try again.");
         return false;

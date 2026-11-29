@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.36 — 2026-11-30
+
+### Added
+
+- The title screen offers three local profiles with play time, last save, banked currencies and unlocked difficulty. Profiles can be created, resumed or deleted with confirmation. [Save slots](Docs/41_Save_Slots.md)
+- The original profile and backup remain in slot 1. Each slot keeps separate progression and a recovery backup. Returning to the title from camp checkpoints play time before switching profiles.
+
+### Validation
+
+- The UE4.27.2 Development Editor build, Blueprint compilation and all 28 automated regressions passed.
+- The isolated save-slot test checked legacy progress, elapsed time, extraction and death, same-slot backup recovery, deletion and clean reuse. The save picker and confirmation were captured as full 1600 × 900 off-screen frames.
+
 ## 0.35 — 2026-11-30
 
 ### Added

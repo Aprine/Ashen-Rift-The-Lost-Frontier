@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.35 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.36 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -35,6 +35,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Classic shuffled layouts:** the previous `L_FrontierDungeon` remains playable in Classic mode. Its three editable combat-room Blueprints, Pillars, Barricade and Cross, still change order according to the seed.
 - **Equipment and economy:** weapon, armour and charm slots, drops, potions, limited shop stock and temporary damage upgrades.
 - **Persistent progression:** shared Vitality and Might talents, item storage and camp loadout preparation. The game keeps the previous valid profile and loads it if the main file is missing or unreadable.
+- **Three local save slots:** each slot shows elapsed play time, its latest save and unlocked tier. New games have their own stash, currencies and talents. The original single save appears in slot 1.
 - **Town supplies:** spend banked gold on healing potions, the current class's basic weapon or leather armor. Purchases go into the stash. Use **+** to prepare supplies for the next expedition.
 - **Clickable Chinese UI:** main menu, camp, inventory, trader, pause and settlement screens, with keyboard shortcuts retained.
 - **Enemy appearances:** the KayKit Raider carries a bone axe, the Hexer carries a staff, and the Sentinel carries a sword and shield. The Ashen Warden has a dark hood, a crown, glowing eyes and a larger axe.
@@ -94,7 +95,7 @@ $ueRoot = 'D:\Epic Games\UE_4.27'
 
 The default map is `/Game/AshenRift/Maps/Map_Hub`. Open the project in UE 4.27.2 to edit it, or use the standalone script above for cross-map gameplay. Pass `-Classic` to the play script to start `/Game/AshenRift/Maps/L_FrontierDungeon`. The earlier greybox remains available at `/Game/AshenRift/Maps/L_RandomDungeon`.
 
-Choose a class in the main menu, enter town and press **B** near the spawn to prepare. Select an unlocked difficulty tier and click **随机遗迹** (Random Ruins) to start a generated run. Press **M** to see the full layout and select a room to track on the HUD. Choose **随机出征** (Random Expedition) or press **E** to draw an authored dungeon. The three named dungeon buttons launch practice runs.
+Choose a class and a save slot from the main menu to enter town. Press **B** near the spawn to reopen the preparation panel. Select an unlocked difficulty tier and click **随机遗迹** (Random Ruins) to start a generated run. Press **M** to see the full layout and select a room to track on the HUD. Choose **随机出征** (Random Expedition) or press **E** to draw an authored dungeon. The three named dungeon buttons launch practice runs.
 
 Switch between the Warrior and Mage in town to see each model. In a dungeon, use the left mouse button or **F** to start an attack. Taking a hit can interrupt the player before their strike or spell lands.
 
@@ -151,6 +152,7 @@ In editor Play-in-Editor sessions, Esc may stop play instead of opening the paus
 
 ## Run and progression rules
 
+- **Save slots:** return to the title from the camp preparation panel to switch slots. Each slot saves banked progress and resumes in camp. Deleting a slot requires confirmation and removes its progress and backup.
 - **Extraction:** taking damage or leaving either portal cancels the attempt. Completing the gold portal channel banks 2, 3 or 4 additional runes at tiers 1, 2 or 3.
 - **Expedition tiers:** Extracting from Random Expedition or Random Ruins at your highest unlocked tier opens the next tier. A newly unlocked tier is automatically selected for the next departure. Death leaves unlocked tiers available.
 - **Death:** carried items, new loot and unextracted currency are lost. Uncarried stash stock, banked currency and permanent talents remain.
@@ -201,6 +203,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.36 local save slots | [Save selection and compatibility](Docs/41_Save_Slots.md) |
 | Version 0.35 Ashen Warden battle theme | [Boss score and warning mix](Docs/40_Warden_Battle_Audio.md) |
 | Version 0.34 town and dungeon soundscapes | [Audio atmosphere and settings](Docs/39_Soundscape_and_Audio_Settings.md) |
 | Version 0.33 town supply shop | [Banked gold and preparation](Docs/38_Town_Supply_Shop.md) |

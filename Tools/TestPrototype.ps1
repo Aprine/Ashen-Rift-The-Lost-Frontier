@@ -2,7 +2,7 @@ param(
     [string]$EngineRoot = 'D:\Epic Games\UE_4.27',
     [ValidateSet('/Game/AshenRift/Maps/L_FrontierDungeon', '/Game/AshenRift/Maps/L_RandomDungeon')]
     [string]$DungeonMap = '/Game/AshenRift/Maps/L_FrontierDungeon',
-    [ValidateSet('Core', 'Integration.RunLoop', 'Integration.Progression', 'Integration.RandomDungeon', 'Integration.Camp', 'Integration.EnemyVariants', 'Integration.UserInterface', 'Integration.CombatFeedback', 'Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges', 'Integration.RuinsAltar', 'Integration.RuinsTreatment', 'Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio')]
+    [ValidateSet('Core', 'Integration.RunLoop', 'Integration.Progression', 'Integration.RandomDungeon', 'Integration.Camp', 'Integration.EnemyVariants', 'Integration.UserInterface', 'Integration.CombatFeedback', 'Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges', 'Integration.RuinsAltar', 'Integration.RuinsTreatment', 'Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio', 'Integration.SaveSlots')]
     [string[]]$Only = @(),
     [switch]$RecordWardenMix
 )
@@ -11,7 +11,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $editorFile = Join-Path $EngineRoot 'Engine\Binaries\Win64\UE4Editor-Cmd.exe'
 $projectFile = Join-Path $projectRoot 'AshenRift.uproject'
 $suites = @('Core', 'Integration.RunLoop', 'Integration.Progression', 'Integration.RandomDungeon', 'Integration.Camp', 'Integration.EnemyVariants', 'Integration.UserInterface', 'Integration.CombatFeedback')
-if ($DungeonMap -like '*/L_FrontierDungeon') { $suites += @('Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges', 'Integration.RuinsAltar', 'Integration.RuinsTreatment', 'Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio') }
+if ($DungeonMap -like '*/L_FrontierDungeon') { $suites += @('Integration.TeamMap', 'Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges', 'Integration.RuinsAltar', 'Integration.RuinsTreatment', 'Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio', 'Integration.SaveSlots') }
 if ($Only.Count -gt 0) {
     foreach ($selectedSuite in $Only) { if ($selectedSuite -notin $suites) { throw "Suite $selectedSuite is not supported on $DungeonMap" } }
     $suites = $Only
@@ -23,12 +23,13 @@ foreach ($suite in $suites) {
     $testArgs = @($projectFile)
     if ($suite -eq 'Integration.RunLoop') { $testArgs += @('/Game/AshenRift/Maps/L_FirstPlayable', '-game', '-ARTestProfile') }
     if ($suite -eq 'Integration.Progression') { $testArgs += @('/Game/AshenRift/Maps/L_Progression', '-game', '-ARTestProfile') }
-    if ($suite -in @('Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges', 'Integration.RuinsAltar', 'Integration.RuinsTreatment', 'Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio')) {
+    if ($suite -in @('Integration.Expeditions', 'Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges', 'Integration.RuinsAltar', 'Integration.RuinsTreatment', 'Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio', 'Integration.SaveSlots')) {
         $testArgs += @('/Game/AshenRift/Maps/Map_Hub', '-game', '-ARTestProfile')
     }
     if ($suite -in @('Integration.RouteExpeditions', 'Integration.BranchWing', 'Integration.RandomRuins', 'Integration.Dodge', 'Integration.FirstRuinsGuide', 'Integration.RegressionEdges', 'Integration.RuinsTreatment', 'Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio')) { $testArgs += @('-ARExpeditionSeed=9') }
     if ($suite -in @('Integration.MageEffects', 'Integration.HexerWarning', 'Integration.WardenTiming', 'Integration.TownSupplyShop', 'Integration.AmbienceAudio', 'Integration.WardenAudio')) { $testArgs += @('-UseFixedTimeStep', '-FPS=60') }
     if ($suite -eq 'Integration.AmbienceAudio') { $testArgs += @('-ARAudioSettingsTest', '-nosound') }
+    if ($suite -eq 'Integration.SaveSlots') { $testArgs += @('-ARSaveSlotsTest', '-nosound') }
     if ($suite -eq 'Integration.WardenAudio') {
         $testArgs += @('-DeterministicAudio', '-ARAudioSettingsTest', '-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0')
         if ($RecordWardenMix) { $testArgs += '-ARCaptureWardenMix' }

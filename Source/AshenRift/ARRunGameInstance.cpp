@@ -16,8 +16,12 @@ void UARRunGameInstance::Init()
 #if !UE_BUILD_SHIPPING
     // Integration tests never read or overwrite the player's real profile.
     if (FParse::Param(FCommandLine::Get(), TEXT("ARTestProfile")))
-        Slot = TEXT("AshenRift_Automation_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    {
+        SlotRoot = TEXT("AshenRift_Automation_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+        bUseSaveSlotPicker = FParse::Param(FCommandLine::Get(), TEXT("ARSaveSlotsTest"));
+    }
 #endif
+    Slot = SaveSlotName(1);
     bool bFoundSave = false;
     bool bRecoveredBackup = false;
     Profile = ARProfileStorage::Load(Slot, bFoundSave, bRecoveredBackup);
@@ -74,7 +78,7 @@ bool UARRunGameInstance::BeginExpedition(int32 InSeed, UARInventoryComponent* Lo
             if (Left == 0) Candidate->Stash.Remove(Pair.Key); else Candidate->Stash.Add(Pair.Key, Left);
         }
         // Persist the debit before entering danger. Failure leaves the entire plan and stash intact.
-        if (!ARProfileStorage::Write(Slot, Candidate))
+        if (!WriteProfile(Candidate))
         { LastError = TEXT("Could not save loadout. Nothing was withdrawn; press E to retry."); return false; }
         Phase = EARRunPhase::Settling;
         Profile = Candidate;
@@ -213,7 +217,12 @@ bool UARRunGameInstance::SettleRun(bool bSuccess, UARInventoryComponent* Invento
     Summary.LostGold = bSuccess ? 0 : RunGold;
     Summary.Loot = Inventory->Items;
     PendingInventory = Inventory;
-    if (!bSuccess) { FinishSettlement(); return true; }
+    if (!bSuccess)
+    {
+        SavePlayTime();
+        FinishSettlement();
+        return true;
+    }
     PendingProfile = DuplicateObject<UARProfile>(Profile, this);
     if (bFinishedGuide) PendingProfile->bCompletedFirstRuinsGuide = true;
     const int64 NewBankRunes = static_cast<int64>(Profile->BankRunes) + RunRunes + Summary.ExtractionBonusRunes;
@@ -245,7 +254,7 @@ bool UARRunGameInstance::SettleRun(bool bSuccess, UARInventoryComponent* Invento
 bool UARRunGameInstance::CommitPendingSave()
 {
     if (!PendingProfile || Phase != EARRunPhase::Settling) return false;
-    if (!ARProfileStorage::Write(Slot, PendingProfile))
+    if (!WriteProfile(PendingProfile))
     {
         LastError = TEXT("Could not save extracted loot. RetrySave without starting a new run.");
         OnChanged.Broadcast();

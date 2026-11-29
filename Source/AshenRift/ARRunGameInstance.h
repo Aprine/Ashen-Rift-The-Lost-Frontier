@@ -12,12 +12,26 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FARRunChanged);
 
 enum class EARCampSupplyStatus : uint8 { Available, Unavailable, WrongClass, StashLimit, InsufficientGold };
 
+struct FARSaveSlotInfo
+{
+    bool bExists = false;
+    bool bReadable = false;
+    bool bRecoveredBackup = false;
+    bool bHasPlayTime = false;
+    int64 PlaySeconds = 0;
+    FDateTime LastSavedUtc = FDateTime(0);
+    int32 BankGold = 0;
+    int32 BankRunes = 0;
+    int32 HighestTier = 1;
+};
+
 UCLASS()
 class ASHENRIFT_API UARRunGameInstance : public UGameInstance
 {
     GENERATED_BODY()
 public:
     virtual void Init() override;
+    virtual void Shutdown() override;
     EARPlayerClass TravelClass = EARPlayerClass::Warrior;
     FName PendingExpedition;
     int32 PendingExpeditionSeed = 0;
@@ -68,6 +82,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Save") bool RetrySave();
     UFUNCTION(BlueprintCallable, Category="Run") bool ReturnToHub();
     FString GetProfileSlot() const { return Slot; }
+    static constexpr int32 SaveSlotCount = 3;
+    bool UsesSaveSlotPicker() const { return bUseSaveSlotPicker; }
+    int32 ActiveSaveSlot() const { return ActiveSlotIndex; }
+    FARSaveSlotInfo SaveSlotInfo(int32 Index) const;
+    bool OpenSaveSlot(int32 Index, AARPlayerCharacter* Player);
+    bool DeleteSaveSlot(int32 Index);
+    void SetPlayClockRunning(bool bRun);
+    bool SavePlayTime();
 private:
     UPROPERTY() UARProfile* PendingProfile = nullptr;
     UPROPERTY() UARInventoryComponent* PendingInventory = nullptr;
@@ -83,5 +105,13 @@ private:
     bool CanManageCamp(const AARPlayerCharacter* Player) const;
     bool CommitPendingSave();
     void FinishSettlement();
+    FString SaveSlotName(int32 Index) const;
+    bool WriteProfile(UARProfile* Candidate);
+    bool CanChooseSaveSlot() const;
+    bool bUseSaveSlotPicker = true;
+    int32 ActiveSlotIndex = 1;
+    double PlayClockStartedAt = 0.;
+    double UnsavedPlaySeconds = 0.;
+    FString SlotRoot = TEXT("AshenRift_Profile_v1");
     FString Slot = TEXT("AshenRift_Profile_v1");
 };

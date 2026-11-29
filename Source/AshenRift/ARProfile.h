@@ -14,6 +14,8 @@ public:
     // Tagged saves from earlier builds keep the default when this field is absent.
     UPROPERTY(SaveGame, BlueprintReadOnly) int32 HighestExpeditionTier = 1;
     UPROPERTY(SaveGame, BlueprintReadOnly) bool bCompletedFirstRuinsGuide = false;
+    UPROPERTY(SaveGame) int64 PlaySeconds = 0;
+    UPROPERTY(SaveGame) FDateTime LastSavedUtc = FDateTime(0);
     UPROPERTY(SaveGame, BlueprintReadOnly) TMap<FName, int32> Stash;
     UPROPERTY(SaveGame, BlueprintReadOnly) TMap<FName, int32> TalentRanks;
 };
