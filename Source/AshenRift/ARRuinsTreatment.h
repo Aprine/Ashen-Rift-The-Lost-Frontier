@@ -17,10 +17,12 @@ public:
     bool IsNearby(const AARPlayerCharacter* Player) const;
     bool Treat(AARPlayerCharacter* Player);
     FString Prompt(const AARPlayerCharacter* Player) const;
-    FString MapStatus() const;
+    FString MapStatus(const AARPlayerCharacter* Player = nullptr) const;
     bool IsUsed() const { return bUsed; }
 
 private:
+    static float RestorableHealth(const AARPlayerCharacter& Player);
+
     UPROPERTY(VisibleAnywhere) UPointLightComponent* Glow;
     bool bUsed = false;
 };

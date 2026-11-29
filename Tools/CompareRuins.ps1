@@ -3,17 +3,26 @@ param(
     [int]$Seed = 9,
     [ValidateSet(1, 2, 3)][int[]]$Tier = @(1, 2, 3),
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Label = 'current',
-    [switch]$AltarComparison
+    [switch]$AltarComparison,
+    [switch]$TreatmentComparison,
+    [switch]$WalkLoot,
+    [switch]$HoldPotionsForTreatment
 )
 
 $ErrorActionPreference = 'Stop'
+if ($HoldPotionsForTreatment -and !$TreatmentComparison) {
+    throw '-HoldPotionsForTreatment requires -TreatmentComparison.'
+}
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UE4Editor-Cmd.exe'
 $project = Join-Path $projectRoot 'AshenRift.uproject'
 $outputDir = Join-Path $projectRoot "Saved\RuinsBalance_$Label"
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 
-$routes = if ($AltarComparison) { @('Blue', 'Altar') } else { @('Blue', 'Gold') }
+$routes = if ($AltarComparison -and $TreatmentComparison) { throw 'Choose only one side room per seed.' }
+    elseif ($AltarComparison) { @('Blue', 'Altar') }
+    elseif ($TreatmentComparison) { @('Blue', 'Treatment') }
+    else { @('Blue', 'Gold') }
 $cases = foreach ($level in $Tier) {
     foreach ($role in @('Warrior', 'Mage')) {
         foreach ($route in $routes) {
@@ -30,6 +39,11 @@ $cases = foreach ($level in $Tier) {
             if ($role -eq 'Mage') { $arguments += '-ARBalanceMage' }
             if ($route -eq 'Gold') { $arguments += '-ARBalanceGold' }
             if ($route -eq 'Altar') { $arguments += '-ARBalanceAltar' }
+            if ($route -eq 'Treatment') {
+                $arguments += '-ARBalanceTreatment'
+                if ($HoldPotionsForTreatment) { $arguments += '-ARBalanceHoldPotions' }
+            }
+            if ($WalkLoot) { $arguments += '-ARBalanceWalkLoot' }
 
             $startedAt = Get-Date
             & $editor @arguments *> $log

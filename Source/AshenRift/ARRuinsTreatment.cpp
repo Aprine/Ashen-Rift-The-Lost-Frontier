@@ -40,11 +40,24 @@ bool AARRuinsTreatment::IsNearby(const AARPlayerCharacter* Player) const
     return FMath::Abs(Feet) <= 150.f && Offset.SizeSquared2D() <= FMath::Square(185.f);
 }
 
-FString AARRuinsTreatment::MapStatus() const
+float AARRuinsTreatment::RestorableHealth(const AARPlayerCharacter& Player)
+{
+    return FMath::Clamp(Player.Health->MaxHealth - Player.Health->CurrentHealth, 0.f,
+        UARRunGameInstance::TreatmentHealth);
+}
+
+FString AARRuinsTreatment::MapStatus(const AARPlayerCharacter* Player) const
 {
     if (bUsed) return TEXT("药房治疗 · 本局已使用");
-    return FString::Printf(TEXT("药房治疗 · %d 本局金币 · 最多恢复 %.0f 生命 · 限一次"),
+    FString Status = FString::Printf(TEXT("药房治疗 · %d 本局金币 · 最多恢复 %.0f 生命 · 限一次"),
         UARRunGameInstance::TreatmentPrice, UARRunGameInstance::TreatmentHealth);
+    if (!Player) return Status;
+    const float Health = RestorableHealth(*Player);
+    const auto* State = GetWorld()->GetGameInstance<UARRunGameInstance>();
+    if (Health <= 0.f) Status += TEXT(" · 满血");
+    else if (State && State->RunGold < UARRunGameInstance::TreatmentPrice) Status += TEXT(" · 金币不足");
+    else Status += FString::Printf(TEXT(" · 可恢复 %.1f"), Health);
+    return Status;
 }
 
 FString AARRuinsTreatment::Prompt(const AARPlayerCharacter* Player) const
@@ -55,8 +68,7 @@ FString AARRuinsTreatment::Prompt(const AARPlayerCharacter* Player) const
     const auto* State = GetWorld()->GetGameInstance<UARRunGameInstance>();
     if (!State || State->RunGold < UARRunGameInstance::TreatmentPrice)
         return FString::Printf(TEXT("药房治疗 · 需要 %d 本局金币"), UARRunGameInstance::TreatmentPrice);
-    const float Restorable = FMath::Min(UARRunGameInstance::TreatmentHealth,
-        Player->Health->MaxHealth - Player->Health->CurrentHealth);
+    const float Restorable = RestorableHealth(*Player);
     return FString::Printf(TEXT("[E] 药房治疗 · 花费 %d 金币 · 恢复 %.1f 生命"),
         UARRunGameInstance::TreatmentPrice, Restorable);
 }

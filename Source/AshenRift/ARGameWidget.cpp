@@ -414,7 +414,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.26 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.27 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -724,8 +724,8 @@ FString UARGameWidget::LabelText(FName Key) const
             Tier, Tier > S->HighestExpeditionTier() ? TEXT("（锁定）") : TEXT(""));
     }
     if (Key == TEXT("RouteStatus"))
-        return FString::Printf(TEXT("生命 %.0f/%.0f · 金币 %d · 药水 %d · 背包 %d/%d"),
-            P->Health->CurrentHealth, P->Health->MaxHealth, S->RunGold,
+        return FString::Printf(TEXT("生命 %.0f/%.0f · 金币 %d · 符文 %d · 药水 %d · 背包 %d/%d"),
+            P->Health->CurrentHealth, P->Health->MaxHealth, S->RunGold, S->RunRunes,
             P->Inventory->Count(TEXT("Potion")), P->Inventory->Items.Num(), P->Inventory->Capacity);
     if (Key == TEXT("RouteCargo"))
     {
@@ -778,7 +778,7 @@ FString UARGameWidget::LabelText(FName Key) const
     if (Key == TEXT("RuinsAltarStatus") && OpenBranch.IsValid() && IsValid(OpenBranch->RuinsAltar()))
         return OpenBranch->RuinsAltar()->MapStatus();
     if (Key == TEXT("RuinsTreatmentStatus") && OpenBranch.IsValid() && IsValid(OpenBranch->RuinsTreatment()))
-        return OpenBranch->RuinsTreatment()->MapStatus();
+        return OpenBranch->RuinsTreatment()->MapStatus(P);
     if (Key == TEXT("DeepExitStatus") && OpenBranch.IsValid())
     {
         if (const auto* Portal = OpenBranch->DeepExtractionPortal())

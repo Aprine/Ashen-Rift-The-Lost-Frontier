@@ -83,6 +83,7 @@ namespace
                 Player->ToggleBranchMap();
                 if (!Test.TestTrue(TEXT("Map announces the price and healing cap"),
                     UI->LabelText(TEXT("RuinsTreatmentStatus")).Contains(TEXT("12 本局金币 · 最多恢复 40 生命")) &&
+                    UI->LabelText(TEXT("RuinsTreatmentStatus")).Contains(TEXT("满血")) &&
                     UI->ExecuteAction(TEXT("Close")))) return true;
                 const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(
                     World, Wing->Goal(SideRoom) + Stand, Position, Player);
@@ -91,7 +92,7 @@ namespace
 
                 ExpectedGold = bMage ? 20 : 0;
                 const int32 InitialGold = bMage ? 32 : 11;
-                State->AddCurrency(InitialGold, 0);
+                State->AddCurrency(InitialGold, 3);
                 Place(*Player, *PC, Position);
                 Player->Interact();
                 if (!Test.TestTrue(TEXT("A full-health player keeps their coins and does not consume the offer"),
@@ -105,6 +106,10 @@ namespace
                     if (!Test.TestTrue(TEXT("Insufficient coins do not trigger healing or spending"), State->RunGold == 11 &&
                         State->GoldSpent == 0 && !Treatment->IsUsed() && Player->Health->CurrentHealth == WoundedHealth))
                         return true;
+                    Player->ToggleBranchMap();
+                    if (!Test.TestTrue(TEXT("The map shows when treatment is unaffordable"),
+                        UI->LabelText(TEXT("RuinsTreatmentStatus")).Contains(TEXT("金币不足")) &&
+                        UI->ExecuteAction(TEXT("Close")))) return true;
                     State->AddCurrency(1, 0);
                 }
                 Place(*Player, *PC, Position + FVector(0, 0, 400));
@@ -123,6 +128,11 @@ namespace
                 if (!Test.TestTrue(TEXT("HUD previews the actual useful healing before purchase"),
                     UI->LabelText(TEXT("HudContext")).Contains(bMage ? TEXT("恢复 15.0 生命") : TEXT("恢复 40.0 生命"))))
                     return true;
+                Player->ToggleBranchMap();
+                if (!Test.TestTrue(TEXT("The route map previews the useful healing and the carried runes"),
+                    UI->LabelText(TEXT("RuinsTreatmentStatus")).Contains(bMage ? TEXT("可恢复 15.0") : TEXT("可恢复 40.0")) &&
+                    UI->LabelText(TEXT("RouteStatus")).Contains(TEXT("符文 3")) &&
+                    UI->ExecuteAction(TEXT("Close")))) return true;
                 if (!bMage && FParse::Param(FCommandLine::Get(), TEXT("ARCaptureTreatment")))
                     FScreenshotRequest::RequestScreenshot(
                         FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RuinsTreatment026.png")), true, false);

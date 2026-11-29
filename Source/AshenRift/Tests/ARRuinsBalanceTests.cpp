@@ -20,6 +20,7 @@
 #include "../ARProgression.h"
 #include "../ARPrototype.h"
 #include "../ARRuinsAltar.h"
+#include "../ARRuinsTreatment.h"
 #include "../ARRunGameInstance.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FARRuinsBalanceSample, "AshenRift.Balance.Ruins",
@@ -35,6 +36,9 @@ namespace
         const bool bMage = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceMage"));
         const bool bGold = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceGold"));
         const bool bAltar = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceAltar"));
+        const bool bTreatment = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceTreatment"));
+        const bool bHoldPotions = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceHoldPotions"));
+        const bool bWalkLoot = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceWalkLoot"));
         const int32 Tier;
         const int32 Seed;
         const double Deadline = FPlatformTime::Seconds() + 45.;
@@ -50,6 +54,8 @@ namespace
         float StartedAt = 0.f;
         float DamageTaken = 0.f;
         float LastHealth = 0.f;
+        float TreatmentHealing = 0.f;
+        bool bTreatmentDecided = false;
         bool bDeparted = false;
         bool bStarted = false;
 
@@ -99,6 +105,29 @@ namespace
                 if (Wing->RoomAt(It->GetActorLocation()) == Room) It->TryCollect(Player);
         }
 
+        bool WalkToLoot(UWorld* World, AARPlayerCharacter* Player, const AARExpeditionBranchWing* Wing, int32 Room)
+        {
+            AARLoot* Nearest = nullptr;
+            float Best = MAX_flt;
+            for (TActorIterator<AARLoot> It(World); It; ++It)
+            {
+                if (Wing->RoomAt(It->GetActorLocation()) != Room) continue;
+                if (It->ItemID != TEXT("Gold") && It->ItemID != TEXT("Rune") &&
+                    !Player->Inventory->CanAdd(It->ItemID, It->Quantity)) continue;
+                const float Distance = FVector::DistSquared(Player->GetActorLocation(), It->GetActorLocation());
+                if (Distance >= Best) continue;
+                Best = Distance;
+                Nearest = *It;
+            }
+            if (!Nearest) return false;
+            const FVector Goal(Nearest->GetActorLocation().X, Nearest->GetActorLocation().Y, Wing->Center(Room).Z + Stand.Z);
+            if (FVector::DistSquared2D(Player->GetActorLocation(), Goal) > FMath::Square(42.f))
+                Walk(Player, Goal);
+            else
+                Player->GetCharacterMovement()->StopMovementImmediately();
+            return true;
+        }
+
         void ApproachAndInteract(AARPlayerCharacter* Player, FVector Goal)
         {
             if (FVector::DistSquared2D(Player->GetActorLocation(), Goal) > FMath::Square(135.f))
@@ -116,9 +145,10 @@ namespace
             if (State->Summary.bSuccess)
                 for (const auto& Pair : State->Summary.Loot)
                     if (UAREquipmentComponent::IsEquipment(Pair.Key)) Gear += Pair.Value;
-            UE_LOG(LogTemp, Display, TEXT("AR_RUINS_SAMPLE seed=%d class=%s tier=%d route=%s outcome=%s seconds=%.2f damage=%.1f potions=%d gold=%d runes=%d gear=%d"),
-                Seed, bMage ? TEXT("Mage") : TEXT("Warrior"), Tier, bAltar ? TEXT("Altar") : bGold ? TEXT("Gold") : TEXT("Blue"),
-                Outcome, Seconds, DamageTaken, Potions, State->Profile->BankGold, State->Profile->BankRunes, Gear);
+            UE_LOG(LogTemp, Display, TEXT("AR_RUINS_SAMPLE seed=%d class=%s tier=%d route=%s outcome=%s seconds=%.2f damage=%.1f potions=%d gold=%d runes=%d gear=%d hp=%.1f spent=%d treatment=%.1f bankedpotions=%d"),
+                Seed, bMage ? TEXT("Mage") : TEXT("Warrior"), Tier, bAltar ? TEXT("Altar") : bTreatment ? TEXT("Treatment") : bGold ? TEXT("Gold") : TEXT("Blue"),
+                Outcome, Seconds, DamageTaken, Potions, State->Profile->BankGold, State->Profile->BankRunes, Gear,
+                LastHealth, State->GoldSpent, TreatmentHealing, State->Profile->Stash.FindRef(TEXT("Potion")));
         }
 
     public:
@@ -170,6 +200,12 @@ namespace
                             return true;
                         Route.Append({ EARBranchRoom::Cache, EARBranchRoom::SideRoom });
                     }
+                    if (bTreatment)
+                    {
+                        if (!Test.TestTrue(TEXT("The treatment comparison needs an infirmary seed"), IsValid(Wing->RuinsTreatment())))
+                            return true;
+                        Route.Add(EARBranchRoom::SideRoom);
+                    }
                     Route.Add(EARBranchRoom::Exit);
                 }
                 for (TActorIterator<AAREnemy> It(World); It; ++It)
@@ -191,7 +227,10 @@ namespace
                 return true;
             }
             if (State->Phase != EARRunPhase::InDungeon) return false;
-            if (Health <= Player->Health->MaxHealth - 28.f && Player->Inventory->Count(TEXT("Potion")) > 0)
+            const bool bSavingPotionForTreatment = bTreatment && !bTreatmentDecided &&
+                (bHoldPotions || Route[Leg] == EARBranchRoom::SideRoom) && Health > Player->Health->MaxHealth * .45f;
+            if (!bSavingPotionForTreatment && Health <= Player->Health->MaxHealth - 28.f &&
+                Player->Inventory->Count(TEXT("Potion")) > 0)
             {
                 const int32 Before = Player->Inventory->Count(TEXT("Potion"));
                 Player->UsePotion();
@@ -228,19 +267,40 @@ namespace
                 return false;
             }
 
-            CollectRoom(World, Player, Wing, Room);
+            if (bWalkLoot)
+            {
+                if (WalkToLoot(World, Player, Wing, Room)) return false;
+            }
+            else
+                CollectRoom(World, Player, Wing, Room);
             if (GoalRoom == EARBranchRoom::SideRoom)
             {
-                const auto* Altar = Wing->RuinsAltar();
                 if (!Wing->WasSideRewardClaimed())
                 {
                     ApproachAndInteract(Player, Wing->Goal(Room));
                     return false;
                 }
-                if (!Altar->IsSpent())
+                if (bAltar)
                 {
-                    if (!Altar->IsCharging()) ApproachAndInteract(Player, Altar->GetActorLocation());
-                    return false;
+                    const auto* Altar = Wing->RuinsAltar();
+                    if (!Altar->IsSpent())
+                    {
+                        if (!Altar->IsCharging()) ApproachAndInteract(Player, Altar->GetActorLocation());
+                        return false;
+                    }
+                }
+                else if (!bTreatmentDecided)
+                {
+                    const auto* Station = Wing->RuinsTreatment();
+                    const float Missing = Player->Health->MaxHealth - Player->Health->CurrentHealth;
+                    if (State->RunGold >= UARRunGameInstance::TreatmentPrice && Missing >= 20.f)
+                    {
+                        const float Before = Player->Health->CurrentHealth;
+                        ApproachAndInteract(Player, Station->GetActorLocation());
+                        if (!Station->IsUsed()) return false;
+                        TreatmentHealing = Player->Health->CurrentHealth - Before;
+                    }
+                    bTreatmentDecided = true;
                 }
             }
             if (Leg < Route.Num() - 1)
@@ -257,11 +317,14 @@ namespace
 bool FARRuinsBalanceSample::RunTest(const FString&)
 {
     int32 Tier = 0, Seed = 0;
+    const TCHAR* Cmd = FCommandLine::Get();
+    const int32 Detours = int32(FParse::Param(Cmd, TEXT("ARBalanceAltar"))) +
+        int32(FParse::Param(Cmd, TEXT("ARBalanceGold"))) + int32(FParse::Param(Cmd, TEXT("ARBalanceTreatment")));
     if (!FParse::Param(FCommandLine::Get(), TEXT("ARTestProfile")) ||
         !FParse::Value(FCommandLine::Get(), TEXT("ARBalanceTier="), Tier) ||
         !FParse::Value(FCommandLine::Get(), TEXT("ARExpeditionSeed="), Seed) ||
         Tier < 1 || Tier > UARRunGameInstance::MaxExpeditionTier ||
-        (FParse::Param(FCommandLine::Get(), TEXT("ARBalanceAltar")) && FParse::Param(FCommandLine::Get(), TEXT("ARBalanceGold"))))
+        Detours > 1)
     {
         AddError(TEXT("Use Map_Hub, -ARTestProfile, -ARBalanceTier=1..3 and -ARExpeditionSeed."));
         return false;

@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.27 — 2026-11-29
+
+### Changed
+
+- The route map shows carried runes. The infirmary preview indicates full health, insufficient gold, or how much health the treatment would restore.
+- The Ruins comparison tool can sample infirmary detours and use normal proximity pickups. It records treatment, health at settlement, spending and banked potions. [Tier 2 and tier 3 route comparison](Docs/32_Ruins_High_Tier_Routes.md)
+
+### Validation
+
+- All 24 tier-two and tier-three comparison runs extracted. The two-seed sample covers both classes, direct blue exits, infirmary detours with two potion policies and reliquary detours through the Ember Altar.
+- All 21 automated regression cases passed. Compiled the UE4.27.2 Development Editor target and verified the route map in a rendered run. Added a complete opaque screenshot to the comparison notes.
+
 ## 0.26 — 2026-11-29
 
 ### Added
