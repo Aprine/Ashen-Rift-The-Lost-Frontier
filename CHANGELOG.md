@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.33 — 2026-11-29
+
+### Added
+
+- The town preparation panel spends banked gold on healing potions, the current class's weapon and leather armor. The stash and carry columns show the purchase and preparation separately. [Town supply shop](Docs/38_Town_Supply_Shop.md)
+- The save commits the gold debit and stash credit together. The panel locks purchases when funds, class or stash quantity make an item unavailable.
+
+### Validation
+
+- All 25 automated regressions passed. The town shop test verifies both classes, a blocked save and retry, and purchased equipment through a successful extraction and a death.
+- The UE4.27.2 Development Editor build and Blueprint compilation passed. The shop also passed the rendered test with a complete 1600 × 900 off-screen screenshot.
+
 ## 0.32 — 2026-11-29
 
 ### Changed

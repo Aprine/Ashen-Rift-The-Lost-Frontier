@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.32 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.33 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -35,6 +35,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Classic shuffled layouts:** the previous `L_FrontierDungeon` remains playable in Classic mode. Its three editable combat-room Blueprints, Pillars, Barricade and Cross, still change order according to the seed.
 - **Equipment and economy:** weapon, armour and charm slots, drops, potions, limited shop stock and temporary damage upgrades.
 - **Persistent progression:** shared Vitality and Might talents, item storage and camp loadout preparation. The game keeps the previous valid profile and loads it if the main file is missing or unreadable.
+- **Town supplies:** spend banked gold on healing potions, the current class's basic weapon or leather armor. Purchases go into the stash. Use **+** to prepare supplies for the next expedition.
 - **Clickable Chinese UI:** main menu, camp, inventory, trader, pause and settlement screens, with keyboard shortcuts retained.
 - **Enemy appearances:** the KayKit Raider carries a bone axe, the Hexer carries a staff, and the Sentinel carries a sword and shield. The Ashen Warden has a dark hood, a crown, glowing eyes and a larger axe.
 - **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and fourteen synthesised sounds.
@@ -133,6 +134,7 @@ The play script uses your local Unreal installation. The Development game execut
 | Open inventory | Tab |
 | Equip or unequip weapon / armour / charm | Z / X / C |
 | Open camp preparation | B, while near camp |
+| Buy supplies with banked gold | Click a price in the stash section of camp preparation |
 | Select Warrior / Mage | 1 / 2, in camp |
 | Upgrade Vitality / Might | T / Y, in camp preparation |
 | Select stash item / change carried quantity | Up and Down / Left and Right |
@@ -152,7 +154,7 @@ In editor Play-in-Editor sessions, Esc may stop play instead of opening the paus
 - **Death:** carried items, new loot and unextracted currency are lost. Uncarried stash stock, banked currency and permanent talents remain.
 - **Loadouts:** bring at most one of each equipment type and five potions, with a weapon matching your class. Stock is deducted and saved at departure, not while preparing. Selected equipment is automatically equipped on entry.
 - **Talents:** Vitality adds maximum health and Might adds damage. Both have three ranks, are shared by the classes and cost banked runes.
-- **Currencies:** dungeon shops spend run gold. Banked gold is currently recorded and displayed; permanent upgrades use runes.
+- **Currencies:** dungeon shops spend run gold. The town supply shop spends banked gold. Permanent upgrades use banked runes.
 - **Settlement:** successful extraction stores remaining carried items and new loot together. Consumed potions are not returned, and repeated settlement requests cannot duplicate rewards.
 
 ## Validation
@@ -197,6 +199,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.33 town supply shop | [Banked gold and preparation](Docs/38_Town_Supply_Shop.md) |
 | Version 0.32 direct blue extraction and Warden-to-gold route | [Warden route comparison](Docs/37_Ruins_Warden_Route_Comparison.md) |
 | Version 0.31 Warden hit timing and dodge checks | [Warden combat validation](Docs/36_Warden_Combat_Timing.md) |
 | Version 0.30 Ember Altar warning and pulse | [Ember Altar feedback](Docs/35_Ember_Altar_Feedback.md) |

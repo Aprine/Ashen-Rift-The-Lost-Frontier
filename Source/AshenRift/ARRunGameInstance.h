@@ -10,6 +10,8 @@ class AARPlayerCharacter;
 class AARPortal;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FARRunChanged);
 
+enum class EARCampSupplyStatus : uint8 { Available, Unavailable, WrongClass, StashLimit, InsufficientGold };
+
 UCLASS()
 class ASHENRIFT_API UARRunGameInstance : public UGameInstance
 {
@@ -48,6 +50,9 @@ public:
     int32 PermanentHealthBonus() const { return TalentRank(TEXT("Vitality")) * 10; }
     int32 PermanentDamageBonus() const { return TalentRank(TEXT("Might")) * 2; }
     UFUNCTION(BlueprintCallable, Category="Camp") bool PurchaseTalent(FName Talent, AARPlayerCharacter* Player);
+    static int32 CampSupplyPrice(FName Item);
+    EARCampSupplyStatus CampSupplyStatus(FName Item, const AARPlayerCharacter* Player) const;
+    UFUNCTION(BlueprintCallable, Category="Camp") bool BuyCampSupply(FName Item, AARPlayerCharacter* Player);
     UFUNCTION(BlueprintCallable, Category="Camp") bool AdjustLoadout(FName Item, int32 Delta, AARPlayerCharacter* Player);
     void MatchLoadoutToClass(AARPlayerCharacter* Player);
     UFUNCTION(BlueprintCallable, Category="Run") bool AddCurrency(int32 Gold, int32 Runes);
@@ -75,7 +80,7 @@ private:
     bool bRuinsLooted = false;
     bool bExtractionFromPortal = false;
     bool StartExtraction(int32 BonusRunes, bool bFromPortal = false);
-    bool CanManageCamp(AARPlayerCharacter* Player) const;
+    bool CanManageCamp(const AARPlayerCharacter* Player) const;
     bool CommitPendingSave();
     void FinishSettlement();
     FString Slot = TEXT("AshenRift_Profile_v1");

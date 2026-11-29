@@ -294,7 +294,8 @@ UARActionButton* UARGameWidget::Button(UPanelWidget* Parent, const FString& Valu
     if (auto* Horizontal = Cast<UHorizontalBoxSlot>(ChildSlot))
     {
         Horizontal->SetPadding(FMargin(3, 4));
-        if (Action == TEXT("PreparePlus") || Action == TEXT("PrepareMinus")) Box->SetWidthOverride(56);
+        if (Action == TEXT("PreparePlus") || Action == TEXT("PrepareMinus")) Box->SetWidthOverride(42);
+        else if (Action == TEXT("CampPurchase")) Box->SetWidthOverride(104);
         else Horizontal->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     }
     auto* Click = WidgetTree->ConstructWidget<UARActionButton>();
@@ -392,6 +393,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
     const bool bSide = Screen == EARUIScreen::Inventory || Screen == EARUIScreen::Shop;
     Dimmer->SetBrushColor(FLinearColor(.003f, .006f, .012f, bSide ? .3f : .7f));
     FVector2D Size = bLarge ? FVector2D(1060, 640) : bSide ? FVector2D(500, 660) : FVector2D(640, 600);
+    if (Screen == EARUIScreen::Camp) Size.Y = 684;
     if (Screen == EARUIScreen::BranchMap && OpenBranch.IsValid() && OpenBranch->bStandalone)
         Size.Y = IsValid(OpenBranch->RuinsAltar()) || IsValid(OpenBranch->RuinsTreatment()) ? 684 : 660;
     auto* ModalSlot = Cast<UCanvasPanelSlot>(Modal->Slot);
@@ -414,7 +416,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.32 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.33 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -437,13 +439,24 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Text(Left, TEXT("每级生命 +10 或伤害 +2。升级花费已存符文，死亡后保留。"), 14, Muted);
         Gap(Left, 8);
         Text(Left, TEXT("出发时才扣除携带物品；成功撤离会存回剩余物品，死亡不会退还。"), 14, Gold);
-        Text(Right, TEXT("仓库与携带清单"), 20, FLinearColor::White);
-        Text(Right, TEXT("装备每种 1 件，药水最多 5 瓶；仅携带本职业武器。"), 14, Muted);
+        Text(Right, TEXT("仓库与主城补给"), 20, FLinearColor::White);
+        Text(Right, TEXT("点击价格用入库金币购买，按 + 选择携带。"), 14, Muted);
         for (int32 Row = 0; Row < 5; ++Row)
         {
             auto* Line = WidgetTree->ConstructWidget<UHorizontalBox>(); Right->AddChild(Line);
             Text(Line, TEXT(""), 16, FLinearColor::White, FName(*FString::Printf(TEXT("Stash%d"), Row)));
             Button(Line, TEXT("−"), TEXT("PrepareMinus"), Row); Button(Line, TEXT("+"), TEXT("PreparePlus"), Row);
+            if (UARRunGameInstance::CampSupplyPrice(AARPlayerCharacter::CampItem(Row)) > 0)
+            {
+                auto* Buy = Button(Line, TEXT(""), TEXT("CampPurchase"), Row, FName(*FString::Printf(TEXT("CampOffer%d"), Row)));
+                Buy->SetBackgroundColor(FLinearColor(.18f, .32f, .26f));
+            }
+            else
+            {
+                auto* Space = WidgetTree->ConstructWidget<USizeBox>();
+                Space->SetWidthOverride(104);
+                Line->AddChildToHorizontalBox(Space)->SetPadding(FMargin(3, 4));
+            }
         }
         Gap(Right, 10);
         Text(Right, TEXT("↑↓ 选物品，←→ 调整数量；T / Y 升级天赋。"), 14, Muted);
@@ -570,6 +583,13 @@ void UARGameWidget::Refresh()
         OpenBranch.IsValid() ? EARUIScreen::BranchMap : OpenBoard.IsValid() ? EARUIScreen::Routes :
         P->bShopOpen ? EARUIScreen::Shop : P->bInventoryVisible ? EARUIScreen::Inventory : EARUIScreen::Game;
     if (View != Desired) BuildScreen(Desired);
+    if (View == EARUIScreen::Camp)
+        for (int32 Row = 0; Row < 5; ++Row)
+            if (auto* Buy = FindAction(TEXT("CampPurchase"), Row))
+            {
+                const bool bAvailable = S->CampSupplyStatus(AARPlayerCharacter::CampItem(Row), P) == EARCampSupplyStatus::Available;
+                if (Buy->GetIsEnabled() != bAvailable) Buy->SetIsEnabled(bAvailable);
+            }
     for (const auto& Pair : Labels)
     {
         const FString Value = LabelText(Pair.Key);
@@ -713,7 +733,7 @@ FString UARGameWidget::LabelText(FName Key) const
     if (Key == TEXT("ClassWarrior")) return Mage ? TEXT("选择战士 [1]") : TEXT("✓ 战士 [1]");
     if (Key == TEXT("ClassMage")) return Mage ? TEXT("✓ 法师 [2]") : TEXT("选择法师 [2]");
     if (Key == TEXT("ClassDescription")) return FString::Printf(TEXT("%s  ·  基础生命 %.0f"), Mage ? TEXT("法师：远程法术与奥术爆发") : TEXT("战士：近战攻击与旋风斩"), P->BaseMaxHealth());
-    if (Key == TEXT("CampBank")) return FString::Printf(TEXT("银行  %d 金币 / %d 符文  ·  本次准备暂未扣除仓库物品"), BankGold, BankRunes);
+    if (Key == TEXT("CampBank")) return FString::Printf(TEXT("入库金币 %d  /  符文 %d"), BankGold, BankRunes);
     if (Key == TEXT("ExpeditionDifficulty"))
     {
         const int32 Tier = S->SelectedExpeditionTier();
@@ -813,6 +833,19 @@ FString UARGameWidget::LabelText(FName Key) const
             S->TalentRank(Talent) == 3 ? TEXT("已满级") : *FString::Printf(TEXT("升级 %d 符文"), S->TalentCost(Talent)));
     }
     if (Key == TEXT("TalentBonus")) return FString::Printf(TEXT("永久加成：生命 +%d / 伤害 +%d"), S->PermanentHealthBonus(), S->PermanentDamageBonus());
+    if (K.StartsWith(TEXT("CampOffer")))
+    {
+        const FName Item = AARPlayerCharacter::CampItem(FCString::Atoi(*K.Mid(9)));
+        const int32 Price = UARRunGameInstance::CampSupplyPrice(Item);
+        switch (S->CampSupplyStatus(Item, P))
+        {
+        case EARCampSupplyStatus::Available: return FString::Printf(TEXT("%d 金币"), Price);
+        case EARCampSupplyStatus::InsufficientGold: return FString::Printf(TEXT("需 %d 金币"), Price);
+        case EARCampSupplyStatus::StashLimit: return TEXT("库存已足");
+        case EARCampSupplyStatus::WrongClass: return TEXT("职业不符");
+        default: return TEXT("暂不可购买");
+        }
+    }
     if (K.StartsWith(TEXT("Stash")))
     {
         const int32 Row = FCString::Atoi(*K.Mid(5)); const FName Item = AARPlayerCharacter::CampItem(Row);
@@ -910,6 +943,16 @@ bool UARGameWidget::ExecuteAction(FName Action, int32 Payload)
     {
         Done = S->PurchaseTalent(Action, P);
         P->ShowNotice(Done ? TEXT("永久天赋已升级并保存。") : TEXT("无法升级：符文不足或天赋已满级。"));
+    }
+    else if (Action == TEXT("CampPurchase") && View == EARUIScreen::Camp && Payload >= 0 && Payload < 5)
+    {
+        const FName Item = AARPlayerCharacter::CampItem(Payload);
+        Done = S->BuyCampSupply(Item, P);
+        if (Done)
+        {
+            P->CampRow = Payload;
+            P->ShowNotice(FString::Printf(TEXT("已购入 %s，按 + 可带入下一局。"), *ItemName(Item)));
+        }
     }
     else if (Action == TEXT("Equip") && View == EARUIScreen::Inventory && Payload >= 0 && Payload < 3)
     {
@@ -1091,6 +1134,7 @@ FString UARGameWidget::TranslateNotice(const FString& Message)
         {TEXT("Collect RunicCharm, then press C"), TEXT("拾取符文护符后按 C 装备。")},
         {TEXT("HEXER AIMING - move sideways to dodge the bolt"), TEXT("术士已锁定射线，向两侧闪避！")},
         {TEXT("Return to camp to manage talents and supplies"), TEXT("请回到营地管理天赋与补给。")},
+        {TEXT("Could not save camp supply purchase. Try again."), TEXT("补给购买保存失败，金币与库存未变动。可以重试。")},
         {TEXT("Cannot prepare: check stash, class or carry limit"), TEXT("无法准备：请检查库存、职业和携带上限。")},
         {TEXT("Vitality permanently upgraded"), TEXT("永久生命天赋已升级。")},
         {TEXT("Might permanently upgraded"), TEXT("永久攻击天赋已升级。")},

@@ -6,7 +6,7 @@
 #include "ARInventoryComponent.h"
 #include "AREquipmentComponent.h"
 
-bool UARRunGameInstance::CanManageCamp(AARPlayerCharacter* Player) const
+bool UARRunGameInstance::CanManageCamp(const AARPlayerCharacter* Player) const
 {
     return bProfileLoaded && Profile && IsValid(Player) && Player->GetGameInstance() == this && Player->IsAtCamp();
 }
@@ -33,6 +33,42 @@ bool UARRunGameInstance::PurchaseTalent(FName Talent, AARPlayerCharacter* Player
     Profile = Candidate;
     LastError.Empty();
     Player->ResetCombatForRun();
+    OnChanged.Broadcast();
+    return true;
+}
+int32 UARRunGameInstance::CampSupplyPrice(FName Item)
+{
+    if (Item == TEXT("Potion")) return 8;
+    if (Item == TEXT("IronSword") || Item == TEXT("OakStaff")) return 30;
+    if (Item == TEXT("LeatherArmor")) return 35;
+    return 0;
+}
+EARCampSupplyStatus UARRunGameInstance::CampSupplyStatus(FName Item, const AARPlayerCharacter* Player) const
+{
+    const int32 Price = CampSupplyPrice(Item);
+    if (Price == 0 || bProfileTransaction || !CanManageCamp(Player) || !PendingExpedition.IsNone())
+        return EARCampSupplyStatus::Unavailable;
+    if ((Item == TEXT("IronSword") && Player->SelectedClass != EARPlayerClass::Warrior) ||
+        (Item == TEXT("OakStaff") && Player->SelectedClass != EARPlayerClass::Mage))
+        return EARCampSupplyStatus::WrongClass;
+    if (Profile->Stash.FindRef(Item) >= (Item == TEXT("Potion") ? 5 : 1))
+        return EARCampSupplyStatus::StashLimit;
+    return Profile->BankGold < Price ? EARCampSupplyStatus::InsufficientGold : EARCampSupplyStatus::Available;
+}
+bool UARRunGameInstance::BuyCampSupply(FName Item, AARPlayerCharacter* Player)
+{
+    if (CampSupplyStatus(Item, Player) != EARCampSupplyStatus::Available) return false;
+    TGuardValue<bool> Guard(bProfileTransaction, true);
+    auto* Candidate = DuplicateObject<UARProfile>(Profile, this);
+    Candidate->BankGold -= CampSupplyPrice(Item);
+    ++Candidate->Stash.FindOrAdd(Item);
+    if (!ARProfileStorage::Write(Slot, Candidate))
+    {
+        LastError = TEXT("Could not save camp supply purchase. Try again.");
+        return false;
+    }
+    Profile = Candidate;
+    LastError.Empty();
     OnChanged.Broadcast();
     return true;
 }
