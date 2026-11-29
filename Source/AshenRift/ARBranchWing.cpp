@@ -5,6 +5,7 @@
 #include "ARInventoryComponent.h"
 #include "ARProgression.h"
 #include "ARPrototype.h"
+#include "ARRuinsAltar.h"
 #include "ARRunGameInstance.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -494,15 +495,19 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
         SideChest = World->SpawnActor<AARBranchCache>(AARBranchCache::StaticClass(),
             SideSite + FVector(330, 410, 4), FRotator(0, 180, 0));
         if (bRuneSideRoom)
+        {
             SideGuard = Mode->SpawnExpeditionEnemy(Mode->RangedEnemyClass,
                 SideSite + FVector(-240, 280, 110), Center(Id(EARBranchRoom::Cache)), NAME_None, Tier);
+            Altar = World->SpawnActor<AARRuinsAltar>(AARRuinsAltar::StaticClass(),
+                SideSite + FVector(-205, -280, 0), FRotator::ZeroRotator);
+        }
     }
     if (Pending.Num() != Layout.Cells.Num() ||
-        (bStandalone ? (!Boss || !DeepExit || !DeepGuard || !SideChest || (bRuneSideRoom && !SideGuard)) : !Return) ||
+        (bStandalone ? (!Boss || !DeepExit || !DeepGuard || !SideChest || (bRuneSideRoom && (!SideGuard || !Altar))) : !Return) ||
         !Shop || !Exit || !Cache || !Guard || !Hexer || !Elite || !CacheGuard)
     {
         for (AActor* Actor : Pending) Actor->Destroy();
-        AActor* Spawned[] = {Return, Shop, Exit, Cache, Guard, Hexer, Elite, CacheGuard, Boss, DeepExit, DeepGuard, SideChest, SideGuard};
+        AActor* Spawned[] = {Return, Shop, Exit, Cache, Guard, Hexer, Elite, CacheGuard, Boss, DeepExit, DeepGuard, SideChest, SideGuard, Altar};
         for (AActor* Actor : Spawned)
             if (IsValid(Actor)) Actor->Destroy();
         Return = nullptr;
@@ -511,6 +516,7 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
         DeepExit = nullptr;
         Cache = nullptr;
         SideChest = nullptr;
+        Altar = nullptr;
         return false;
     }
     if (Return)
@@ -531,6 +537,7 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
     RoomEnemies[Id(EARBranchRoom::Cache)].Add(CacheGuard);
     if (Boss) RoomEnemies[Id(EARBranchRoom::Boss)].Add(Boss);
     if (SideChest) SideChest->Configure(SideGuard, bRuneSideRoom);
+    if (Altar) Altar->Configure(SideChest, Tier);
     if (SideGuard) RoomEnemies[Id(EARBranchRoom::SideRoom)].Add(SideGuard);
     if (DeepExit)
     {

@@ -16,6 +16,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.25 — 2026-11-29
+
+### Added
+
+- The Random Ruins reliquary has an optional Ember Altar after its guarded chest. The floor ring and HUD warn for two seconds. Surviving in the ring when it resolves grants 1, 2 or 3 extra runes at tiers 1, 2 or 3. Walking out gives up that attempt, and a timed dodge can avoid the hit.
+- The route map previews the altar's damage and reward. The bonus is run currency and enters the permanent bank only on successful extraction. [Ember Altar notes](Docs/30_Ruins_Ember_Altar.md)
+
+### Validation
+
+- All 20 automated cases passed. The new integration test covers leaving the circle, a Warrior surviving the hit, a Mage dodging it, one-time payout, extraction and a fatal impact. Development Editor and Blueprint compilation passed.
+- Four seed-2 tier-one runs completed. Both classes banked 22 more gold and 3 more runes on the detour, with about 18–19 additional seconds. Documented the comparison and rendered screenshots.
+
 ## 0.24 — 2026-11-29
 
 ### Added

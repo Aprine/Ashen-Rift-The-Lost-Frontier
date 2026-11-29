@@ -9,6 +9,7 @@ class AARExpeditionPassage;
 class AAREnemy;
 class AARPlayerCharacter;
 class AARPortal;
+class AARRuinsAltar;
 class AARShop;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -106,6 +107,7 @@ public:
     bool WasVisited(int32 Room) const { return Visited.Contains(Room); }
     bool WasCacheClaimed() const;
     bool WasSideRewardClaimed() const;
+    AARRuinsAltar* RuinsAltar() const { return Altar; }
     int32 LivingEnemies(int32 Room) const;
     void RecordVisit(const FVector& Position);
     bool IsEncounter(int32 Room) const;
@@ -121,6 +123,7 @@ private:
     UPROPERTY() AARShop* Shop = nullptr;
     UPROPERTY() AARBranchCache* Cache = nullptr;
     UPROPERTY() AARBranchCache* SideChest = nullptr;
+    UPROPERTY() AARRuinsAltar* Altar = nullptr;
     FARBranchPlan Layout;
     TSet<int32> Visited;
     TArray<TArray<TWeakObjectPtr<AAREnemy>>> RoomEnemies;

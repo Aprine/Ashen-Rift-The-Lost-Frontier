@@ -2,7 +2,8 @@ param(
     [string]$EngineRoot = 'D:\Epic Games\UE_4.27',
     [int]$Seed = 9,
     [ValidateSet(1, 2, 3)][int[]]$Tier = @(1, 2, 3),
-    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Label = 'current'
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Label = 'current',
+    [switch]$AltarComparison
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,9 +13,10 @@ $project = Join-Path $projectRoot 'AshenRift.uproject'
 $outputDir = Join-Path $projectRoot "Saved\RuinsBalance_$Label"
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 
+$routes = if ($AltarComparison) { @('Blue', 'Altar') } else { @('Blue', 'Gold') }
 $cases = foreach ($level in $Tier) {
     foreach ($role in @('Warrior', 'Mage')) {
-        foreach ($route in @('Blue', 'Gold')) {
+        foreach ($route in $routes) {
             $filePrefix = "$Seed-$level-$role-$route"
             $log = Join-Path $outputDir "$filePrefix.log"
             $reportDir = Join-Path $outputDir $filePrefix
@@ -27,6 +29,7 @@ $cases = foreach ($level in $Tier) {
             )
             if ($role -eq 'Mage') { $arguments += '-ARBalanceMage' }
             if ($route -eq 'Gold') { $arguments += '-ARBalanceGold' }
+            if ($route -eq 'Altar') { $arguments += '-ARBalanceAltar' }
 
             $startedAt = Get-Date
             & $editor @arguments *> $log

@@ -1,6 +1,7 @@
 #include "ARGameWidget.h"
 #include "ARPrototype.h"
 #include "ARBranchWing.h"
+#include "ARRuinsAltar.h"
 #include "ARProgression.h"
 #include "AREnemyVariants.h"
 #include "ARDungeon.h"
@@ -258,6 +259,7 @@ void UARGameWidget::BuildBranchMap()
     if (OpenBranch->bStandalone)
     {
         Text(ModalBody, TEXT(""), 15, Cyan, TEXT("RuinsSideRoomStatus"));
+        if (IsValid(OpenBranch->RuinsAltar())) Text(ModalBody, TEXT(""), 15, Gold, TEXT("RuinsAltarStatus"));
         Text(ModalBody, TEXT("蓝阵撤离需 3 秒。首领可绕行，击败会掉落符文饰品。"), 15, Muted);
         Text(ModalBody, TEXT(""), 15, Gold, TEXT("DeepExitStatus"));
     }
@@ -388,7 +390,8 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
     const bool bSide = Screen == EARUIScreen::Inventory || Screen == EARUIScreen::Shop;
     Dimmer->SetBrushColor(FLinearColor(.003f, .006f, .012f, bSide ? .3f : .7f));
     FVector2D Size = bLarge ? FVector2D(1060, 640) : bSide ? FVector2D(500, 660) : FVector2D(640, 600);
-    if (Screen == EARUIScreen::BranchMap && OpenBranch.IsValid() && OpenBranch->bStandalone) Size.Y = 660;
+    if (Screen == EARUIScreen::BranchMap && OpenBranch.IsValid() && OpenBranch->bStandalone)
+        Size.Y = IsValid(OpenBranch->RuinsAltar()) ? 684 : 660;
     auto* ModalSlot = Cast<UCanvasPanelSlot>(Modal->Slot);
     ModalSlot->SetPosition(bSide ? FVector2D(758, 30) : (FVector2D(1280, 720) - Size) * .5f); ModalSlot->SetSize(Size);
     if (Screen == EARUIScreen::MainMenu)
@@ -409,7 +412,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.24 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.25 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -654,6 +657,8 @@ FString UARGameWidget::LabelText(FName Key) const
         for (TActorIterator<AARShop> It(GetWorld()); It; ++It) if (It->CanTrade(P)) return TEXT("[E] 与商人交易  ·  使用本局金币补给");
         for (TActorIterator<AARBranchCache> It(GetWorld()); It; ++It)
             if (It->IsNearby(P)) return TEXT("[E] ") + It->Prompt();
+        for (TActorIterator<AARRuinsAltar> It(GetWorld()); It; ++It)
+            if (It->ShowsPrompt(P)) return It->Prompt();
         for (TActorIterator<AARExpeditionPassage> It(GetWorld()); It; ++It)
             if (It->CanUse(P)) return FString::Printf(TEXT("[E] %s"), *It->Prompt.ToString());
         for (TActorIterator<AARPortal> It(GetWorld()); It; ++It) if (It->IsNearby(P)) return It->Prompt();
@@ -766,6 +771,8 @@ FString UARGameWidget::LabelText(FName Key) const
             OpenBranch->LivingEnemies(SideRoom) > 0 ? TEXT("有守卫") : TEXT("可领取");
         return FString::Printf(TEXT("%s  ·  %s  ·  %s"), OpenBranch->Name(SideRoom), Reward, Availability);
     }
+    if (Key == TEXT("RuinsAltarStatus") && OpenBranch.IsValid() && IsValid(OpenBranch->RuinsAltar()))
+        return OpenBranch->RuinsAltar()->MapStatus();
     if (Key == TEXT("DeepExitStatus") && OpenBranch.IsValid())
     {
         if (const auto* Portal = OpenBranch->DeepExtractionPortal())

@@ -12,6 +12,7 @@
 #include "ARPreviewAnimInstance.h"
 #include "ARExpeditionSite.h"
 #include "ARBranchWing.h"
+#include "ARRuinsAltar.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -413,6 +414,12 @@ void AARPlayerCharacter::Interact()
         It->Claim(this);
         return;
     }
+    for (TActorIterator<AARRuinsAltar> It(GetWorld()); It; ++It)
+    {
+        if (!It->IsNearby(this)) continue;
+        It->Activate(this);
+        return;
+    }
     for (TActorIterator<AARExpeditionPassage> It(GetWorld()); It; ++It)
     {
         if (!It->CanUse(this)) continue;
@@ -728,6 +735,7 @@ void AARPrototypeGameMode::ClearRunActors()
     for (TActorIterator<AARLoot> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARSpell> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARBlastZone> It(GetWorld()); It; ++It) It->Destroy();
+    for (TActorIterator<AARRuinsAltar> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AAREnemyBolt> It(GetWorld()); It; ++It) It->Destroy();
     for (TActorIterator<AARImpactEffect> It(GetWorld()); It; ++It) It->Destroy();
 }

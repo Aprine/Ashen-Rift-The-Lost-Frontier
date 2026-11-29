@@ -19,6 +19,7 @@
 #include "../ARProfile.h"
 #include "../ARProgression.h"
 #include "../ARPrototype.h"
+#include "../ARRuinsAltar.h"
 #include "../ARRunGameInstance.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FARRuinsBalanceSample, "AshenRift.Balance.Ruins",
@@ -33,6 +34,7 @@ namespace
         FAutomationTestBase& Test;
         const bool bMage = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceMage"));
         const bool bGold = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceGold"));
+        const bool bAltar = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceAltar"));
         const int32 Tier;
         const int32 Seed;
         const double Deadline = FPlatformTime::Seconds() + 45.;
@@ -97,6 +99,17 @@ namespace
                 if (Wing->RoomAt(It->GetActorLocation()) == Room) It->TryCollect(Player);
         }
 
+        void ApproachAndInteract(AARPlayerCharacter* Player, FVector Goal)
+        {
+            if (FVector::DistSquared2D(Player->GetActorLocation(), Goal) > FMath::Square(135.f))
+                Walk(Player, Goal + Stand);
+            else
+            {
+                Player->GetCharacterMovement()->StopMovementImmediately();
+                Player->Interact();
+            }
+        }
+
         void Record(UARRunGameInstance* State, float Seconds, const TCHAR* Outcome) const
         {
             int32 Gear = 0;
@@ -104,7 +117,7 @@ namespace
                 for (const auto& Pair : State->Summary.Loot)
                     if (UAREquipmentComponent::IsEquipment(Pair.Key)) Gear += Pair.Value;
             UE_LOG(LogTemp, Display, TEXT("AR_RUINS_SAMPLE seed=%d class=%s tier=%d route=%s outcome=%s seconds=%.2f damage=%.1f potions=%d gold=%d runes=%d gear=%d"),
-                Seed, bMage ? TEXT("Mage") : TEXT("Warrior"), Tier, bGold ? TEXT("Gold") : TEXT("Blue"),
+                Seed, bMage ? TEXT("Mage") : TEXT("Warrior"), Tier, bAltar ? TEXT("Altar") : bGold ? TEXT("Gold") : TEXT("Blue"),
                 Outcome, Seconds, DamageTaken, Potions, State->Profile->BankGold, State->Profile->BankRunes, Gear);
         }
 
@@ -149,7 +162,16 @@ namespace
                 if (!Test.TestTrue(TEXT("The selected seed and tier are active"), State->Seed == Seed && State->ExpeditionTier == Tier)) return true;
                 Route = { EARBranchRoom::Guard };
                 if (bGold) Route.Append({ EARBranchRoom::Elite, EARBranchRoom::DeepExit });
-                else Route.Add(EARBranchRoom::Exit);
+                else
+                {
+                    if (bAltar)
+                    {
+                        if (!Test.TestTrue(TEXT("The altar comparison needs a reliquary seed"), IsValid(Wing->RuinsAltar())))
+                            return true;
+                        Route.Append({ EARBranchRoom::Cache, EARBranchRoom::SideRoom });
+                    }
+                    Route.Add(EARBranchRoom::Exit);
+                }
                 for (TActorIterator<AAREnemy> It(World); It; ++It)
                     Encounters.Add(Wing->RoomAt(It->GetActorLocation()), TWeakObjectPtr<AAREnemy>(*It));
                 CollectRoom(World, Player, Wing, ToRoom(EARBranchRoom::Entry));
@@ -207,19 +229,26 @@ namespace
             }
 
             CollectRoom(World, Player, Wing, Room);
+            if (GoalRoom == EARBranchRoom::SideRoom)
+            {
+                const auto* Altar = Wing->RuinsAltar();
+                if (!Wing->WasSideRewardClaimed())
+                {
+                    ApproachAndInteract(Player, Wing->Goal(Room));
+                    return false;
+                }
+                if (!Altar->IsSpent())
+                {
+                    if (!Altar->IsCharging()) ApproachAndInteract(Player, Altar->GetActorLocation());
+                    return false;
+                }
+            }
             if (Leg < Route.Num() - 1)
             {
                 ++Leg;
                 return false;
             }
-            const FVector Goal = Wing->Goal(Room);
-            if (FVector::DistSquared2D(Player->GetActorLocation(), Goal) > FMath::Square(135.f))
-                Walk(Player, Goal + Stand);
-            else
-            {
-                Player->GetCharacterMovement()->StopMovementImmediately();
-                Player->Interact();
-            }
+            ApproachAndInteract(Player, Wing->Goal(Room));
             return false;
         }
     };
@@ -231,7 +260,8 @@ bool FARRuinsBalanceSample::RunTest(const FString&)
     if (!FParse::Param(FCommandLine::Get(), TEXT("ARTestProfile")) ||
         !FParse::Value(FCommandLine::Get(), TEXT("ARBalanceTier="), Tier) ||
         !FParse::Value(FCommandLine::Get(), TEXT("ARExpeditionSeed="), Seed) ||
-        Tier < 1 || Tier > UARRunGameInstance::MaxExpeditionTier)
+        Tier < 1 || Tier > UARRunGameInstance::MaxExpeditionTier ||
+        (FParse::Param(FCommandLine::Get(), TEXT("ARBalanceAltar")) && FParse::Param(FCommandLine::Get(), TEXT("ARBalanceGold"))))
     {
         AddError(TEXT("Use Map_Hub, -ARTestProfile, -ARBalanceTier=1..3 and -ARExpeditionSeed."));
         return false;
