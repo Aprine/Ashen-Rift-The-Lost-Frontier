@@ -85,6 +85,11 @@ namespace
         for (const auto& Pair : Profile->TalentRanks)
             if ((Pair.Key != TEXT("Vitality") && Pair.Key != TEXT("Might")) || Pair.Value < 0 || Pair.Value > 3)
                 return nullptr;
+        const auto& First = Profile->FirstReturn;
+        if (uint8(First.Stage) > uint8(EARFirstReturnStage::Reviewed) || First.Gold < 0 || First.Runes < 0 ||
+            First.UnlockedTier < 0 || First.UnlockedTier > Profile->HighestExpeditionTier) return nullptr;
+        for (const auto& Pair : First.Loot)
+            if (Pair.Key.IsNone() || Pair.Value <= 0) return nullptr;
         return Profile;
     }
 

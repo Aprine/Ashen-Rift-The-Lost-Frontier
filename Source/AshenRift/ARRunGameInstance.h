@@ -69,6 +69,11 @@ public:
     UFUNCTION(BlueprintCallable, Category="Camp") bool BuyCampSupply(FName Item, AARPlayerCharacter* Player);
     UFUNCTION(BlueprintCallable, Category="Camp") bool AdjustLoadout(FName Item, int32 Delta, AARPlayerCharacter* Player);
     void MatchLoadoutToClass(AARPlayerCharacter* Player);
+    bool HasFirstReturnGuide() const;
+    bool ReviewFirstReturn(AARPlayerCharacter* Player);
+    bool CanPrepareAfterReturn() const;
+    bool RequestCampPreparation();
+    bool ConsumeCampPreparation();
     UFUNCTION(BlueprintCallable, Category="Run") bool AddCurrency(int32 Gold, int32 Runes);
     bool BuyPotion(UARInventoryComponent* Inventory);
     static constexpr int32 TreatmentPrice = 12;
@@ -101,6 +106,7 @@ private:
     bool bRuinsDodged = false;
     bool bRuinsLooted = false;
     bool bExtractionFromPortal = false;
+    bool bPrepareCampOnReturn = false;
     bool StartExtraction(int32 BonusRunes, bool bFromPortal = false);
     bool CanManageCamp(const AARPlayerCharacter* Player) const;
     bool CommitPendingSave();

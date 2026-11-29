@@ -6,6 +6,7 @@
 #include "Misc/FileHelper.h"
 #include "ImageUtils.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/FileManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -28,7 +29,7 @@ namespace
 {
 constexpr int32 ExitRoom = static_cast<int32>(EARBranchRoom::Exit);
 constexpr int32 ShopRoom = static_cast<int32>(EARBranchRoom::Supplies);
-enum class EGuideStage { Town, Arrival, WaitForEarlyLoot, Dodge, WaitForDodge, Collect, FindExit, Portal, Interrupt, Result };
+enum class EGuideStage { Town, Arrival, WaitForEarlyLoot, Dodge, WaitForDodge, Collect, FindExit, Portal, Interrupt, Result, ReviewCamp };
 
 class FARFirstRuinsGuideCommand : public IAutomationLatentCommand
 {
@@ -42,6 +43,8 @@ class FARFirstRuinsGuideCommand : public IAutomationLatentCommand
     float CaptureReadyAt = 0.f;
     FDelegateHandle ScreenshotHook;
     bool bScreenshotWritten = false;
+    FString BlockedSlotPath;
+    const bool bCaptureReturn = FParse::Param(FCommandLine::Get(), TEXT("ARCaptureFirstReturn"));
 
     bool Next(EGuideStage NextStage)
     {
@@ -51,7 +54,9 @@ class FARFirstRuinsGuideCommand : public IAutomationLatentCommand
 
     bool Capture(UWorld* World, const TCHAR* Name)
     {
-        if (Attempt != 1 || !FParse::Param(FCommandLine::Get(), TEXT("ARCaptureGuide"))) return true;
+        const bool bRequested = FString(Name).StartsWith(TEXT("FirstReturn037")) ? bCaptureReturn :
+            FParse::Param(FCommandLine::Get(), TEXT("ARCaptureGuide"));
+        if (Attempt != 1 || !bRequested) return true;
         if (LastCapture != Name)
         {
             LastCapture = Name;
@@ -89,6 +94,7 @@ public:
     ~FARFirstRuinsGuideCommand()
     {
         if (ScreenshotHook.IsValid()) UGameViewportClient::OnScreenshotCaptured().Remove(ScreenshotHook);
+        if (!BlockedSlotPath.IsEmpty()) IFileManager::Get().DeleteDirectory(*BlockedSlotPath, false, false);
     }
 
     bool Update() override
@@ -132,7 +138,13 @@ public:
             {
                 Test.TestTrue(TEXT("A subsequent real ruins run has no guide"),
                     Step == EARFirstRuinsStep::None && UI->LabelText(TEXT("HudFirstRuins")).IsEmpty());
+                const auto* Saved = Cast<UARProfile>(UGameplayStatics::LoadGameFromSlot(State->GetProfileSlot(), 0));
+                Test.TestTrue(TEXT("The second run uses the selected tier and actually withdraws the prepared potion"),
+                    Saved && Saved->FirstReturn.Stage == EARFirstReturnStage::Reviewed &&
+                    Saved->Stash.FindRef(TEXT("Potion")) == 2 && Saved->BankGold == 32 &&
+                    State->ExpeditionTier == 2 && Player->Inventory->Count(TEXT("Potion")) == 1);
                 UGameplayStatics::DeleteGameInSlot(State->GetProfileSlot(), 0);
+                UGameplayStatics::DeleteGameInSlot(State->GetProfileSlot() + TEXT("_Backup"), 0);
                 return true;
             }
             if (!Test.TestTrue(TEXT("The first HUD prompt explains the real dodge and starts fresh after death"),
@@ -207,11 +219,19 @@ public:
             return Next(EGuideStage::Portal);
 
         case EGuideStage::Portal:
+            if (Attempt == 1 && !Test.TestTrue(TEXT("Fixture adds gold and runes to exercise supply prices"),
+                State->AddCurrency(40, 1))) return true;
             Player->Interact();
             if (!Test.TestTrue(TEXT("The real blue portal starts its timer without marking the guide complete"),
                 State->Phase == EARRunPhase::Extracting && !State->Profile->bCompletedFirstRuinsGuide &&
                 Player->ExtractionRemaining() > 2.9f && UI->LabelText(TEXT("HudFirstRuins")).Contains(TEXT("留在")))) return true;
-            if (Attempt == 1) return Next(EGuideStage::Result);
+            if (Attempt == 1)
+            {
+                BlockedSlotPath = FPaths::ProjectSavedDir() / TEXT("SaveGames") / (State->GetProfileSlot() + TEXT(".sav"));
+                if (!Test.TestTrue(TEXT("Fixture blocks only this isolated slot during the settlement"),
+                    IFileManager::Get().MakeDirectory(*BlockedSlotPath, true))) return true;
+                return Next(EGuideStage::Result);
+            }
             Player->SetActorLocation(Wing->Goal(ExitRoom) + Stand + FVector(350, 0, 0));
             return Next(EGuideStage::Interrupt);
 
@@ -224,27 +244,70 @@ public:
             return Next(EGuideStage::Result);
 
         case EGuideStage::Result:
+            if (State->Phase == EARRunPhase::Settling && Attempt == 1 && !BlockedSlotPath.IsEmpty())
+            {
+                if (!Test.TestTrue(TEXT("A blocked settlement shows pending loot and offers only retry"),
+                    !State->HasFirstReturnGuide() && UI->LabelText(TEXT("ResultLoot")).Contains(TEXT("待入库")) &&
+                    UI->LabelText(TEXT("ResultReturn")).Contains(TEXT("重试保存")) &&
+                    !UI->ExecuteAction(TEXT("PrepareNextRun")) &&
+                    IFileManager::Get().DeleteDirectory(*BlockedSlotPath, true, false))) return true;
+                BlockedSlotPath.Empty();
+                if (!Test.TestTrue(TEXT("Retry commits the exact same settlement"), UI->ExecuteAction(TEXT("Return")))) return true;
+            }
             if (State->Phase != EARRunPhase::Result) return false;
             if (Attempt == 0)
             {
                 if (!Test.TestTrue(TEXT("Death after an interrupted attempt preserves no guide progress"),
                     !State->Summary.bSuccess && !State->Summary.bFirstRuinsGuideCompleted &&
-                    !State->Profile->bCompletedFirstRuinsGuide && Step == EARFirstRuinsStep::None)) return true;
+                    !State->Profile->bCompletedFirstRuinsGuide && !State->HasFirstReturnGuide() &&
+                    Step == EARFirstRuinsStep::None)) return true;
+                ++Attempt;
+                StarterPotion.Reset();
+                Wing.Reset();
+                Player->ReturnOrRetry();
+                return Next(EGuideStage::Town);
             }
-            else
             {
                 const auto* Saved = Cast<UARProfile>(UGameplayStatics::LoadGameFromSlot(State->GetProfileSlot(), 0));
                 if (!Test.TestTrue(TEXT("The guide and starter loot survive a disk reload in the same settlement"),
                     Saved && Saved->bCompletedFirstRuinsGuide && Saved->Stash.FindRef(TEXT("Potion")) == 2 &&
                     Saved->HighestExpeditionTier == 2 && State->Summary.bSuccess && State->Summary.bFirstRuinsGuideCompleted &&
+                    Saved->FirstReturn.Stage == EARFirstReturnStage::Ready && Saved->FirstReturn.Gold == 40 &&
+                    Saved->FirstReturn.Runes == 1 && Saved->FirstReturn.Loot.FindRef(TEXT("Potion")) == 2 &&
+                    Saved->FirstReturn.UnlockedTier == 2 && UI->LabelText(TEXT("ResultLoot")).Contains(TEXT("已入库")) &&
                     UI->LabelText(TEXT("ResultHint")).Contains(TEXT("首次出征已完成")))) return true;
-                if (!Capture(World, TEXT("FirstRuins022_Result.png"))) return false;
+                if (!Capture(World, bCaptureReturn ? TEXT("FirstReturn037_Result.png") : TEXT("FirstRuins022_Result.png")))
+                    return false;
+                if (!Test.TestTrue(TEXT("The settlement opens camp preparation through the real return action"),
+                    UI->ExecuteAction(TEXT("PrepareNextRun")))) return true;
+                return Next(EGuideStage::ReviewCamp);
             }
+
+        case EGuideStage::ReviewCamp:
+            if (!Mode->IsExpeditionTown() || World->GetTimeSeconds() < .6f) return false;
+            if (!Test.TestTrue(TEXT("Arrival opens the real camp and presents the deposited items and available supplies"),
+                UI->CurrentScreen() == EARUIScreen::Camp && UI->FindAction(TEXT("ReviewFirstReturn")) &&
+                UI->LabelText(TEXT("FirstReturnDeposit")).Contains(TEXT("治疗药水 ×2")) &&
+                UI->LabelText(TEXT("FirstReturnSupplies")).Contains(TEXT("皮甲 35")) &&
+                UI->LabelText(TEXT("FirstReturnTier")).Contains(TEXT("已解锁 2 档")))) return true;
+            if (!Capture(World, TEXT("FirstReturn037_Camp.png"))) return false;
+            if (!Test.TestTrue(TEXT("Affordability, planned carry and selected difficulty update through real buttons"),
+                UI->ExecuteAction(TEXT("CampPurchase"), 4) && State->Profile->BankGold == 32 &&
+                !UI->LabelText(TEXT("FirstReturnSupplies")).Contains(TEXT("皮甲 35")) &&
+                UI->ExecuteAction(TEXT("PreparePlus"), 4) &&
+                UI->LabelText(TEXT("FirstReturnCarry")).Contains(TEXT("1 件")) &&
+                UI->ExecuteAction(TEXT("SelectTier"), 1) &&
+                UI->LabelText(TEXT("FirstReturnTier")).Contains(TEXT("选中 1 档")) &&
+                UI->ExecuteAction(TEXT("SelectTier"), 2))) return true;
+            if (!Test.TestTrue(TEXT("Review saves only the guide flag and reuses the normal camp and deployment"),
+                UI->ExecuteAction(TEXT("ReviewFirstReturn")) && !State->HasFirstReturnGuide() &&
+                !UI->FindAction(TEXT("ReviewFirstReturn")) &&
+                !UI->LabelText(TEXT("DeployRuinsLabel")).Contains(TEXT("新手")) &&
+                UI->ExecuteAction(TEXT("DeployRuins")))) return true;
             ++Attempt;
             StarterPotion.Reset();
             Wing.Reset();
-            Player->ReturnOrRetry();
-            return Next(EGuideStage::Town);
+            return Next(EGuideStage::Arrival);
         }
         return true;
     }

@@ -9,6 +9,48 @@ bool UARRunGameInstance::CanManageCamp(const AARPlayerCharacter* Player) const
 {
     return bProfileLoaded && Profile && IsValid(Player) && Player->GetGameInstance() == this && Player->IsAtCamp();
 }
+
+bool UARRunGameInstance::HasFirstReturnGuide() const
+{
+    return Profile && Profile->FirstReturn.Stage == EARFirstReturnStage::Ready;
+}
+
+bool UARRunGameInstance::ReviewFirstReturn(AARPlayerCharacter* Player)
+{
+    if (!HasFirstReturnGuide() || bProfileTransaction || !PendingExpedition.IsNone() || !CanManageCamp(Player)) return false;
+    TGuardValue<bool> Guard(bProfileTransaction, true);
+    auto* Candidate = DuplicateObject<UARProfile>(Profile, this);
+    Candidate->FirstReturn = FARFirstReturnReport();
+    Candidate->FirstReturn.Stage = EARFirstReturnStage::Reviewed;
+    if (!WriteProfile(Candidate))
+    {
+        LastError = TEXT("无法保存回城引导进度，请重试。");
+        return false;
+    }
+    Profile = Candidate;
+    LastError.Empty();
+    OnChanged.Broadcast();
+    return true;
+}
+
+bool UARRunGameInstance::CanPrepareAfterReturn() const
+{
+    return Phase == EARRunPhase::Result && Summary.bSuccess && HasFirstReturnGuide();
+}
+
+bool UARRunGameInstance::RequestCampPreparation()
+{
+    if (!CanPrepareAfterReturn()) return false;
+    bPrepareCampOnReturn = true;
+    return true;
+}
+
+bool UARRunGameInstance::ConsumeCampPreparation()
+{
+    const bool bOpen = bPrepareCampOnReturn && HasFirstReturnGuide();
+    bPrepareCampOnReturn = false;
+    return bOpen;
+}
 int32 UARRunGameInstance::TalentRank(FName Talent) const
 {
     if (!Profile || (Talent != TEXT("Vitality") && Talent != TEXT("Might"))) return 0;

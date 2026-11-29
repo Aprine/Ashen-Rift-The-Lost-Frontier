@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.36 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.37 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -29,6 +29,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Town and three expeditions:** Choose one of Kuangxin's hand-authored dungeons from the preparation panel. Dungeon 3 has a larger layout with separate merchant and Boss areas. Both areas can be visited within the same run, with the player's health, inventory and run currency carried through each passage.
 - **Random expeditions and difficulty tiers:** Random Expedition draws from the three authored dungeons. The run seed controls the draw, enemy arrangement and equipment drops. In Random Expedition and Random Ruins, extraction at the highest unlocked tier opens the next of three tiers, with stronger enemies and better rewards.
 - **First-expedition guide:** choose Random Ruins from camp to practise a ground dodge, collect a pickup, and extract. The HUD suggests the blue portal after the first two actions. The guide is recorded once extraction saves successfully.
+- **First return to camp:** after the first saved extraction, the settlement can open camp preparation directly. The guide shows what went into storage, which supplies the current class can buy, what is prepared to carry, and the selected tier for the next expedition.
 - **Random Ruins:** Explore ten connected rooms. The seed determines which side room appears, how rooms connect and what cover is in the entrance combat hall. The route map shows the shop, two chests, the optional Ashen Warden and two extraction portals. The hall's Hexer drops a rune, and the Warden drops a guaranteed Runic Charm.
 - **Dungeon 3 route board:** Preview the merchant, a seeded elite encounter with a listed equipment drop, or a seeded extraction destination. The board displays health, potions, gold and carried gear. Selecting a route tracks it on the HUD.
 - **Modular branch:** Preview seven interconnected rooms in Dungeon 3. The seed chooses how the rooms connect, and the dungeon assembles their doors and walkable floors on entry. The route map marks visited rooms and cleared threats and previews the elite drop and guarded storeroom reward.
@@ -203,6 +204,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.37 first return to camp | [From settlement to the next expedition](Docs/42_First_Return_Guide.md) |
 | Version 0.36 local save slots | [Save selection and compatibility](Docs/41_Save_Slots.md) |
 | Version 0.35 Ashen Warden battle theme | [Boss score and warning mix](Docs/40_Warden_Battle_Audio.md) |
 | Version 0.34 town and dungeon soundscapes | [Audio atmosphere and settings](Docs/39_Soundscape_and_Audio_Settings.md) |

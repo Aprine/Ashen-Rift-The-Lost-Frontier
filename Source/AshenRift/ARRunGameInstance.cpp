@@ -249,6 +249,16 @@ bool UARRunGameInstance::SettleRun(bool bSuccess, UARInventoryComponent* Invento
         }
         PendingProfile->Stash.Add(Pair.Key, Existing + Pair.Value);
     }
+    if (PendingProfile->FirstReturn.Stage == EARFirstReturnStage::AwaitingExtraction)
+    {
+        auto& First = PendingProfile->FirstReturn;
+        First.Stage = EARFirstReturnStage::Ready;
+        First.Gold = Summary.BankedGold;
+        First.Runes = Summary.EarnedRunes + Summary.ExtractionBonusRunes;
+        First.UnlockedTier = PendingProfile->HighestExpeditionTier > Profile->HighestExpeditionTier ?
+            PendingProfile->HighestExpeditionTier : 0;
+        First.Loot = Summary.Loot;
+    }
     return CommitPendingSave();
 }
 bool UARRunGameInstance::CommitPendingSave()

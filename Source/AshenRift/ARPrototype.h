@@ -56,6 +56,7 @@ public:
     void ToggleBranchMap();
     UFUNCTION(BlueprintCallable) void UsePotion();
     UFUNCTION(BlueprintCallable) void ReturnOrRetry();
+    void ReturnShortcut();
     UFUNCTION(BlueprintCallable) void ResetForHub();
     UFUNCTION(BlueprintCallable) bool SelectClass(EARPlayerClass Class);
     UFUNCTION(BlueprintCallable) void UseSkill();

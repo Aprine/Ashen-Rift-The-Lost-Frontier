@@ -431,6 +431,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
     FVector2D Size = bLarge ? FVector2D(1060, 640) : bSide ? FVector2D(500, 660) : FVector2D(640, 600);
     if (Screen == EARUIScreen::MainMenu) Size.Y = 680;
     if (Screen == EARUIScreen::Camp) Size.Y = 684;
+    if (Screen == EARUIScreen::Result) Size.Y = 472;
     if (Screen == EARUIScreen::SaveSlots) Size = FVector2D(1120, 564);
     if (Screen == EARUIScreen::ConfirmDeleteSave) Size = FVector2D(560, 234);
     if (Screen == EARUIScreen::BranchMap && OpenBranch.IsValid() && OpenBranch->bStandalone)
@@ -456,7 +457,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         BuildAudioControls();
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.36 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.37 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::SaveSlots) BuildSaveSlots();
     else if (Screen == EARUIScreen::ConfirmDeleteSave) BuildDeleteSave();
@@ -467,13 +468,26 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 8);
         auto* Columns = WidgetTree->ConstructWidget<UHorizontalBox>(); ModalBody->AddChild(Columns);
         auto* Left = WidgetTree->ConstructWidget<UVerticalBox>();
-        auto* LeftSlot = Columns->AddChildToHorizontalBox(Left); LeftSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); LeftSlot->SetPadding(FMargin(0, 0, 30, 0));
+        UWidget* LeftContent = Left;
+        const auto* State = Run();
+        const bool bShowFirstReturn = State && State->HasFirstReturnGuide();
+        if (bShowFirstReturn)
+        {
+            auto* GuideColumn = WidgetTree->ConstructWidget<USizeBox>();
+            GuideColumn->SetHeightOverride(378);
+            auto* GuideScroll = WidgetTree->ConstructWidget<UScrollBox>();
+            GuideColumn->AddChild(GuideScroll);
+            GuideScroll->AddChild(Left);
+            LeftContent = GuideColumn;
+            BuildFirstReturnGuide(Left);
+        }
+        auto* LeftSlot = Columns->AddChildToHorizontalBox(LeftContent); LeftSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); LeftSlot->SetPadding(FMargin(0, 0, 30, 0));
         auto* Right = WidgetTree->ConstructWidget<UVerticalBox>(); Columns->AddChildToHorizontalBox(Right)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
         Text(Left, TEXT("选择职业"), 20, FLinearColor::White);
         auto* Classes = WidgetTree->ConstructWidget<UHorizontalBox>(); Left->AddChild(Classes);
         Button(Classes, TEXT("战士 [1]"), TEXT("Warrior"), 0, TEXT("ClassWarrior")); Button(Classes, TEXT("法师 [2]"), TEXT("Mage"), 0, TEXT("ClassMage"));
         Text(Left, TEXT(""), 14, Cyan, TEXT("ClassDescription"));
-        Gap(Left, 8);
+        Gap(Left, bShowFirstReturn ? 16 : 8);
         Text(Left, TEXT("永久天赋  /  两职业共享"), 20, FLinearColor::White);
         Button(Left, TEXT(""), TEXT("Vitality"), 0, TEXT("VitalityLabel"));
         Button(Left, TEXT(""), TEXT("Might"), 0, TEXT("MightLabel"));
@@ -578,11 +592,14 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Text(ModalBody, TEXT(""), 16, Cyan, TEXT("ResultBank"));
         Text(ModalBody, TEXT(""), 16, Muted, TEXT("ResultBoss"));
         Gap(ModalBody, 12);
-        auto* ScrollSize = WidgetTree->ConstructWidget<USizeBox>(); ScrollSize->SetHeightOverride(170); ModalBody->AddChild(ScrollSize);
+        auto* ScrollSize = WidgetTree->ConstructWidget<USizeBox>(); ScrollSize->SetHeightOverride(132); ModalBody->AddChild(ScrollSize);
         auto* Scroll = WidgetTree->ConstructWidget<UScrollBox>(); ScrollSize->AddChild(Scroll);
         Text(Scroll, TEXT(""), 16, FLinearColor::White, TEXT("ResultLoot"));
         Text(ModalBody, TEXT(""), 15, Gold, TEXT("ResultHint"));
-        Button(ModalBody, TEXT("返回营地 / 重试保存 [R]"), TEXT("Return"));
+        auto* ActionsRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+        ModalBody->AddChild(ActionsRow);
+        Button(ActionsRow, TEXT("回城准备下一局 [R]"), TEXT("PrepareNextRun"))->SetBackgroundColor(FLinearColor(.22f, .35f, .30f));
+        Button(ActionsRow, TEXT(""), TEXT("Return"), 0, TEXT("ResultReturn"));
     }
     else if (Screen == EARUIScreen::Pause)
     {
@@ -629,6 +646,9 @@ void UARGameWidget::Refresh()
     S->SetPlayClockRunning(!bMainMenu && !bPaused &&
         S->Phase != EARRunPhase::Result && S->Phase != EARRunPhase::Settling);
     if (View != Desired) BuildScreen(Desired);
+    if (View == EARUIScreen::Result)
+        if (auto* Prepare = FindAction(TEXT("PrepareNextRun")))
+            Prepare->GetParent()->SetVisibility(S->CanPrepareAfterReturn() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (View == EARUIScreen::Camp)
         for (int32 Row = 0; Row < 5; ++Row)
             if (auto* Buy = FindAction(TEXT("CampPurchase"), Row))
@@ -788,6 +808,7 @@ FString UARGameWidget::LabelText(FName Key) const
     if (Key == TEXT("ClassMage")) return Mage ? TEXT("✓ 法师 [2]") : TEXT("选择法师 [2]");
     if (Key == TEXT("ClassDescription")) return FString::Printf(TEXT("%s  ·  基础生命 %.0f"), Mage ? TEXT("法师：远程法术与奥术爆发") : TEXT("战士：近战攻击与旋风斩"), P->BaseMaxHealth());
     if (Key == TEXT("CampBank")) return FString::Printf(TEXT("入库金币 %d  /  符文 %d"), BankGold, BankRunes);
+    if (K.StartsWith(TEXT("FirstReturn"))) return FirstReturnLabel(Key, *S, *P);
     if (Key == TEXT("ExpeditionDifficulty"))
     {
         const int32 Tier = S->SelectedExpeditionTier();
@@ -914,17 +935,27 @@ FString UARGameWidget::LabelText(FName Key) const
     if (Key == TEXT("ShopPotion")) return FString::Printf(TEXT("[1] 治疗药水  ·  8 金币  ·  剩余 %d"), IsValid(P->ActiveShop) ? 5 - P->ActiveShop->PotionsSold : 0);
     if (Key == TEXT("ShopPower")) return FString::Printf(TEXT("[2] 攻击 +5  ·  15 金币  ·  剩余 %d"), IsValid(P->ActiveShop) ? 3 - P->ActiveShop->UpgradesSold : 0);
     if (Key == TEXT("ResultTitle")) return S->Phase == EARRunPhase::Settling ? TEXT("正在等待保存") : S->Summary.bSuccess ? TEXT("撤离成功") : TEXT("挑战失败  /  本局物品已失去");
-    if (Key == TEXT("ResultMoney")) return FString::Printf(TEXT("获得 %d  ·  花费 %d  ·  带出 %d  ·  损失 %d 金币"), S->Summary.EarnedGold, S->Summary.SpentGold, S->Summary.BankedGold, S->Summary.LostGold);
+    if (Key == TEXT("ResultMoney")) return FString::Printf(TEXT("获得 %d  ·  花费 %d  ·  %s %d  ·  损失 %d 金币"),
+        S->Summary.EarnedGold, S->Summary.SpentGold, S->Phase == EARRunPhase::Settling ? TEXT("待入库") : TEXT("带出"),
+        S->Summary.BankedGold, S->Summary.LostGold);
     if (Key == TEXT("ResultBank"))
     {
-        FString Line = FString::Printf(TEXT("银行：%d 金币 / %d 符文  ·  本局%s符文 %d"), BankGold, BankRunes,
-            S->Summary.bSuccess ? TEXT("带出") : TEXT("损失"), S->Summary.EarnedRunes);
+        const TCHAR* Runes = S->Phase == EARRunPhase::Settling ? TEXT("待入库") : S->Summary.bSuccess ? TEXT("带出") : TEXT("损失");
+        FString Line = FString::Printf(TEXT("仓库余额  %d 金币 / %d 符文  ·  本局%s符文 %d"), BankGold, BankRunes, Runes, S->Summary.EarnedRunes);
         if (S->Summary.ExtractionBonusRunes > 0)
             Line += FString::Printf(TEXT("  ·  深层奖励 +%d"), S->Summary.ExtractionBonusRunes);
         return Line;
     }
     if (Key == TEXT("ResultBoss")) return S->Summary.bBossDefeated ? TEXT("灰烬守望者已击败") : TEXT("灰烬守望者未击败");
-    if (Key == TEXT("ResultLoot")) return FString(S->Summary.bSuccess ? TEXT("带出物品\n") : TEXT("损失物品\n")) + ItemList(S->Summary.Loot);
+    if (Key == TEXT("ResultLoot"))
+    {
+        const TCHAR* Heading = S->Phase == EARRunPhase::Settling ? TEXT("待入库物品\n") :
+            S->Summary.bSuccess ? TEXT("已入库物品\n") : TEXT("损失物品\n");
+        return FString(Heading) + ItemList(S->Summary.Loot);
+    }
+    if (Key == TEXT("ResultReturn"))
+        return S->Phase == EARRunPhase::Settling ? TEXT("重试保存 [R]") :
+            S->CanPrepareAfterReturn() ? TEXT("先返回营地") : TEXT("返回营地 [R]");
     if (Key == TEXT("ResultHint"))
     {
         if (S->Phase == EARRunPhase::Settling) return TranslateNotice(S->LastError);
@@ -1074,6 +1105,14 @@ bool UARGameWidget::ExecuteAction(FName Action, int32 Payload)
     }
     else if (Action == TEXT("Return") && View == EARUIScreen::Result)
     { P->ReturnOrRetry(); Done = S->Phase != EARRunPhase::Settling; }
+    else if (Action == TEXT("PrepareNextRun") && View == EARUIScreen::Result && S->RequestCampPreparation())
+    { P->ReturnOrRetry(); Done = S->Phase == EARRunPhase::Hub; }
+    else if (Action == TEXT("ReviewFirstReturn") && View == EARUIScreen::Camp)
+    {
+        Done = S->ReviewFirstReturn(P);
+        if (Done) BuildScreen(View);
+        else P->ShowNotice(S->LastError);
+    }
     else if (Action == TEXT("Resume") && View == EARUIScreen::Pause) { TogglePause(); return true; }
     else if (Action == TEXT("Sound") && (View == EARUIScreen::MainMenu || View == EARUIScreen::Pause))
     { if (auto* Audio = UARFeedbackSubsystem::Get(this)) { Audio->SetSoundEnabled(!Audio->bSoundEnabled); Done = true; } }
@@ -1160,7 +1199,12 @@ FReply UARGameWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent
         if (Key == EKeys::E) ExecuteAction(TEXT("Close")); else if (Key == EKeys::One) ExecuteAction(TEXT("BuyPotion")); else if (Key == EKeys::Two) ExecuteAction(TEXT("BuyPower"));
         return FReply::Handled();
     }
-    if (View == EARUIScreen::Result && Key == EKeys::R) { ExecuteAction(TEXT("Return")); return FReply::Handled(); }
+    if (View == EARUIScreen::Result && Key == EKeys::R)
+    {
+        const auto* State = Run();
+        ExecuteAction(State && State->CanPrepareAfterReturn() ? TEXT("PrepareNextRun") : TEXT("Return"));
+        return FReply::Handled();
+    }
     return Super::NativeOnKeyDown(Geometry, Event);
 }
 

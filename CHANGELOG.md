@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.37 — 2026-11-30
+
+### Added
+
+- After the first saved extraction, a settlement action opens camp preparation. The guide shows the deposited loot, currently affordable supplies, planned carry and next expedition tier. [First return guide](Docs/42_First_Return_Guide.md)
+- Each save slot retains its first extraction report until the player completes the camp guide. Pending save failures label loot as awaiting deposit and offer a save retry.
+
+### Validation
+
+- The UE4.27.2 Development Editor build, Blueprint compilation and all 28 automated regressions passed.
+- The Random Ruins guide test blocked the first settlement write, retried it, crossed back into town, bought and prepared a potion, switched tiers and deployed the next run. The settlement and camp were captured as full 1600 × 900 off-screen frames.
+
 ## 0.36 — 2026-11-30
 
 ### Added

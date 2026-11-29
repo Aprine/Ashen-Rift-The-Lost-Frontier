@@ -75,6 +75,7 @@ bool UARRunGameInstance::OpenSaveSlot(int32 Index, AARPlayerCharacter* Player)
     bProfileLoaded = true;
     UnsavedPlaySeconds = 0.;
     PreparedLoadout.Empty();
+    bPrepareCampOnReturn = false;
     Summary = FARRunSummary();
     CampExpeditionTier = HighestExpeditionTier();
     LastError = bBackup ? TEXT("已从上一次有效的备份读取此存档。") : TEXT("");
@@ -102,6 +103,7 @@ bool UARRunGameInstance::DeleteSaveSlot(int32 Index)
         CampExpeditionTier = 1;
         UnsavedPlaySeconds = 0.;
         PreparedLoadout.Empty();
+        bPrepareCampOnReturn = false;
     }
     LastError.Empty();
     return true;

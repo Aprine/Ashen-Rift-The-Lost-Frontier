@@ -89,6 +89,8 @@ private:
     void BuildBranchMap();
     void BuildSaveSlots();
     void BuildDeleteSave();
+    void BuildFirstReturnGuide(UVerticalBox* Left);
+    FString FirstReturnLabel(FName Key, const UARRunGameInstance& State, const AARPlayerCharacter& Player) const;
     void BuildAudioControls();
     UFUNCTION() void EffectsVolumeChanged(float Value);
     UFUNCTION() void AmbienceVolumeChanged(float Value);

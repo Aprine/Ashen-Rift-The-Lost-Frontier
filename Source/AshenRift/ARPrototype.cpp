@@ -94,14 +94,16 @@ void AARPlayerCharacter::BeginPlay()
     Super::BeginPlay();
     Health->OnDied.AddDynamic(this, &AARPlayerCharacter::Died);
     Health->OnDamaged.AddDynamic(this, &AARPlayerCharacter::Damaged);
-    if (const auto* State = Run(this)) SelectedClass = State->TravelClass;
+    auto* State = Run(this);
+    if (State) SelectedClass = State->TravelClass;
     ResetCombatForRun();
+    const auto* Mode = GetWorld()->GetAuthGameMode<AARPrototypeGameMode>();
+    if (State && Mode && Mode->IsExpeditionTown() && State->ConsumeCampPreparation()) bCampOpen = true;
     if (Controller)
     {
-        const auto* Mode = GetWorld()->GetAuthGameMode<AARPrototypeGameMode>();
         Controller->SetControlRotation(FRotator(-15, Mode ? Mode->CampYaw() : 0, 0));
     }
-    if (const auto* State = Run(this)) if (!State->LastError.IsEmpty()) ShowNotice(State->LastError);
+    if (State && !State->LastError.IsEmpty()) ShowNotice(State->LastError);
 }
 void AARPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
@@ -117,7 +119,7 @@ void AARPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("Interact", IE_Pressed, this, &AARPlayerCharacter::Interact);
     Input->BindAction("BranchMap", IE_Pressed, this, &AARPlayerCharacter::ToggleBranchMap);
     Input->BindAction("Potion", IE_Pressed, this, &AARPlayerCharacter::UsePotion);
-    Input->BindAction("Return", IE_Pressed, this, &AARPlayerCharacter::ReturnOrRetry);
+    Input->BindAction("Return", IE_Pressed, this, &AARPlayerCharacter::ReturnShortcut);
     Input->BindAction("Inventory", IE_Pressed, this, &AARPlayerCharacter::ToggleInventory);
     Input->BindAction("Skill", IE_Pressed, this, &AARPlayerCharacter::UseSkill);
     Input->BindAction("OptionOne", IE_Pressed, this, &AARPlayerCharacter::OptionOne);
@@ -533,6 +535,11 @@ void AARPlayerCharacter::Died()
     GetCharacterMovement()->DisableMovement();
     if (auto* State = Run(this)) State->SettleRun(false, Inventory);
 }
+void AARPlayerCharacter::ReturnShortcut()
+{
+    if (auto* State = Run(this)) State->RequestCampPreparation();
+    ReturnOrRetry();
+}
 void AARPlayerCharacter::ReturnOrRetry()
 {
     auto* State = Run(this);
@@ -550,6 +557,7 @@ void AARPlayerCharacter::ReturnOrRetry()
         break;
     }
     ResetForHub();
+    bCampOpen = State->ConsumeCampPreparation();
 }
 void AARPlayerCharacter::ResetForHub()
 {
