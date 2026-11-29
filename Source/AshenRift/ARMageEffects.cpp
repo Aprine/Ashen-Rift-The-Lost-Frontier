@@ -1,70 +1,16 @@
 #include "ARMageEffects.h"
+#include "ARSpellMesh.h"
 
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/MaterialInterface.h"
-#include "ProceduralMeshComponent.h"
-#include "UObject/ConstructorHelpers.h"
+
+using ARSpellMesh::Alpha;
+using ARSpellMesh::FMesh;
 
 namespace
 {
     const FVector X(1, 0, 0), Y(0, 1, 0), Z(0, 0, 1);
-
-    struct FMageMesh
-    {
-        TArray<FVector> Positions;
-        TArray<int32> Indices;
-        TArray<FLinearColor> Colors;
-
-        void Quad(FVector A, FVector B, FVector C, FVector D, FLinearColor Start, FLinearColor End)
-        {
-            const int32 First = Positions.Num();
-            Positions.Append({A, B, C, D});
-            Indices.Append({First, First + 1, First + 2, First, First + 2, First + 3});
-            Colors.Append({Start, Start, End, End});
-        }
-
-        void Arc(FVector Center, FVector U, FVector V, float Radius, float Width,
-            float From, float To, FLinearColor Tint)
-        {
-            const int32 Segments = FMath::Max(1, FMath::CeilToInt((To - From) / 10.f));
-            FVector Previous = FVector::ZeroVector;
-            for (int32 Segment = 0; Segment <= Segments; ++Segment)
-            {
-                const float Angle = FMath::DegreesToRadians(FMath::Lerp(From, To, float(Segment) / Segments));
-                const FVector Along = U * FMath::Cos(Angle) + V * FMath::Sin(Angle);
-                if (Segment > 0)
-                    Quad(Center + (Radius - Width) * Previous, Center + Radius * Previous,
-                        Center + Radius * Along, Center + (Radius - Width) * Along, Tint, Tint);
-                Previous = Along;
-            }
-        }
-
-        void Streak(FVector From, FVector To, FVector Side, float Width, FLinearColor Tint, float EndAlpha)
-        {
-            const FVector Offset = Side * Width;
-            FLinearColor End = Tint;
-            End.A = EndAlpha;
-            Quad(From - Offset, From + Offset, To + Offset * .4f, To - Offset * .4f, Tint, End);
-        }
-
-        void Draw(UProceduralMeshComponent& Target) const
-        {
-            const auto* Existing = Target.GetProcMeshSection(0);
-            // Every quad has the same index layout, so a stable vertex count can update in place.
-            if (Existing && Existing->ProcVertexBuffer.Num() == Positions.Num())
-                Target.UpdateMeshSection_LinearColor(0, Positions, {}, {}, Colors, {});
-            else
-                Target.CreateMeshSection_LinearColor(0, Positions, Indices, {}, {}, Colors, {}, false);
-        }
-    };
-
-    FLinearColor Alpha(FLinearColor Color, float Opacity)
-    {
-        Color.A = FMath::Clamp(Opacity, 0.f, 1.f);
-        return Color;
-    }
 }
 
 AARMageEffect::AARMageEffect()
@@ -72,13 +18,7 @@ AARMageEffect::AARMageEffect()
     PrimaryActorTick.bCanEverTick = true;
     RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
     Shape = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SpellPattern"));
-    Shape->SetupAttachment(RootComponent);
-    Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Shape->SetCanEverAffectNavigation(false);
-    Shape->SetCastShadow(false);
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
-        TEXT("/Game/AshenRift/Materials/M_ARMageVFX.M_ARMageVFX"));
-    Shape->SetMaterial(0, Material.Object);
+    ARSpellMesh::Configure(*Shape, RootComponent);
 
     Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("SpellGlow"));
     Light->SetupAttachment(RootComponent);
@@ -136,7 +76,7 @@ void AARMageEffect::SetCharge(float Progress, FVector Floor, FVector Hand)
     const FVector Orb = Hand - Floor;
     const float Radius = (bHeavySpell ? 110.f : 54.f) * FMath::Lerp(.72f, 1.f, Progress);
     const FLinearColor Color = Tint(bHeavySpell);
-    FMageMesh Mesh;
+    FMesh Mesh;
     Mesh.Arc(FVector::ZeroVector, X, Y, Radius + 1.5f, bHeavySpell ? 7.f : 4.f, 0.f, 360.f,
         Alpha(FLinearColor(.065f, .025f, .19f), .80f));
     Mesh.Arc(Z * .4f, X, Y, Radius, 3.3f, 0.f, 360.f, Alpha(Color, .6f + Progress * .35f));
@@ -170,7 +110,7 @@ void AARMageEffect::DrawPulse(float Progress)
     const bool bBurst = !bRelease && DamageRadius > 0.f;
     const FLinearColor Color = Tint(bHeavySpell);
     const float Span = bRelease ? (bHeavySpell ? 59.f : 36.f) : (bHeavySpell ? 121.f : 59.f);
-    FMageMesh Mesh;
+    FMesh Mesh;
     if (bBurst)
     {
         const FVector Floor = FVector(0, 0, GroundZ);
@@ -212,7 +152,7 @@ void AARMageEffect::DrawTrail(UProceduralMeshComponent& Mesh, bool bHeavy, float
 {
     const float Length = FMath::Min(Distance, bHeavy ? 255.f : 145.f);
     const FLinearColor Color = Tint(bHeavy);
-    FMageMesh Pattern;
+    FMesh Pattern;
     for (const FVector& Side : {Y, Z})
     {
         const float Width = bHeavy ? 27.f : 14.f;

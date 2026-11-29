@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.28 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.29 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -39,6 +39,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Enemy appearances:** the KayKit Raider carries a bone axe, the Hexer carries a staff, and the Sentinel carries a sword and shield. The Ashen Warden has a dark hood, a crown, glowing eyes and a larger axe.
 - **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and fourteen synthesised sounds.
 - **Mage spell effects:** Cyan basic bolts use a short trail and contact flash. Arcane Burst uses a violet charging sigil, twin projectile trails and an expanding ring on impact.
+- **Hexer attack warning:** Amber floor chevrons mark the locked direction and stop at cover. An orange, pointed bolt with a short trail distinguishes the Hexer's shot from the Mage's spells.
 - **Warden attack warnings:** a red circle for the ground slam, a wide gold sector for the sweep, and a narrow violet sector for the punch. Each warning has its own sound and expands toward the hit. The melee attacks use the marked direction and range.
 - **Directional dodge:** either class can evade on the ground, briefly avoid damage and cancel an attack before it hits. The HUD shows dodge availability and cooldown.
 
@@ -195,6 +196,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.29 Hexer attack warning | [Hexer attack warning](Docs/34_Hexer_Attack_Warning.md) |
 | Version 0.28 Mage spell effects | [Mage spell effects](Docs/33_Mage_Spell_Effects.md) |
 | Version 0.27 tier-two and tier-three route comparison | [High-tier routes](Docs/32_Ruins_High_Tier_Routes.md) |
 | Version 0.26 one-use infirmary treatment | [Infirmary treatment](Docs/31_Ruins_Infirmary_Treatment.md) |

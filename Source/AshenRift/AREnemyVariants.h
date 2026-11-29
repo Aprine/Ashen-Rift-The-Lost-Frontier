@@ -6,6 +6,7 @@
 class USphereComponent;
 class UProjectileMovementComponent;
 class UPrimitiveComponent;
+class UProceduralMeshComponent;
 
 UCLASS()
 class ASHENRIFT_API AAREnemyBolt : public AActor
@@ -20,8 +21,12 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UProjectileMovementComponent* Movement;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) float Damage = 18;
 private:
+    UPROPERTY(VisibleAnywhere) UProceduralMeshComponent* Trail;
+    FVector FlightOrigin = FVector::ZeroVector;
+    float DrawnTrailLength = -1.f;
     bool bResolved = false;
     bool IsAttackActive() const;
+    void UpdateTrail();
     UFUNCTION() void Hit(UPrimitiveComponent* Component, AActor* Other, UPrimitiveComponent* OtherComponent, FVector Impulse, const FHitResult& Result);
 };
 
@@ -37,9 +42,13 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* Staff;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) UStaticMeshComponent* AimLine;
 private:
+    UPROPERTY(VisibleAnywhere) UProceduralMeshComponent* CastWarning;
     FVector LockedTarget;
+    float WindupStartedAt = 0.f;
+    FTransform BoltLaunch() const;
     void FireBolt();
-    void UpdateAimLine();
+    void UpdateCastWarning(const AARPlayerCharacter& Player, float Now);
+    UFUNCTION() void ClearCastWarning();
 };
 
 UCLASS()

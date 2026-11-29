@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.29 — 2026-11-29
+
+### Changed
+
+- Hexers show a staff charge and a lane of amber floor chevrons along their locked shot. The lane stops at cover and clears on release or death. Each caster's label shows when it is aiming.
+- Hexer bolts have a pointed orange core, short trail and orange contact sparks. The original launch direction, damage and hit volume are preserved. [Hexer attack warning and gameplay screenshots](Docs/34_Hexer_Attack_Warning.md)
+
+### Validation
+
+- All 23 automated regression cases passed. Checks cover dodging a locked shot, clipping the warning at cover, and clearing it on defeat.
+- The UE4.27.2 Development Editor build and Blueprint compilation passed. Two opaque 1600 × 900 gameplay screenshots show the warning and opposing spells with multiple enemies in view.
+
 ## 0.28 — 2026-11-29
 
 ### Changed

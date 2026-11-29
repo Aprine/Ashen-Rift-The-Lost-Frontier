@@ -414,7 +414,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.28 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.29 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -1033,9 +1033,13 @@ int32 UARGameWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geomet
         if (Occupied.ContainsByPredicate([&](const FSlateRect& Area) { return FSlateRect::DoRectanglesIntersect(Area, Bounds); })) continue;
         Occupied.Add(Bounds);
         Screen /= Scale;
-        const FString Name = Cast<AARRangedEnemy>(Enemy) ? TEXT("术士") : Cast<AAREliteEnemy>(Enemy) ? TEXT("精英守卫") : TEXT("掠夺者");
+        const bool bHexer = Enemy->IsA<AARRangedEnemy>();
+        const FString Name = bHexer ? TEXT("术士") : Cast<AAREliteEnemy>(Enemy) ? TEXT("精英守卫") : TEXT("掠夺者");
+        const TCHAR* Windup = !Enemy->bWindingAttack ? TEXT("") : bHexer ? TEXT(" · 瞄准") : TEXT(" · 蓄势");
+        const FLinearColor LabelColor = !Enemy->bWindingAttack ? FLinearColor::White :
+            bHexer ? FLinearColor(1.f, .58f, .14f) : Gold;
         FSlateDrawElement::MakeText(Elements, Layer, Geometry.ToPaintGeometry(Screen + FVector2D(-40, -23) / Scale, FVector2D(180, 24) / Scale),
-            FText::FromString(Name + (Enemy->bWindingAttack ? TEXT(" · 蓄势") : TEXT(""))), Font, ESlateDrawEffect::None, Enemy->bWindingAttack ? Gold : FLinearColor::White);
+            FText::FromString(Name + Windup), Font, ESlateDrawEffect::None, LabelColor);
         FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(Screen + FVector2D(-40, 0) / Scale, FVector2D(80, 6) / Scale), White, ESlateDrawEffect::None, FLinearColor(.12f, .03f, .03f));
         FSlateDrawElement::MakeBox(Elements, Layer + 1, Geometry.ToPaintGeometry(Screen + FVector2D(-40, 0) / Scale, FVector2D(80 * Enemy->Health->CurrentHealth / Enemy->Health->MaxHealth, 6) / Scale), White,
             ESlateDrawEffect::None, Enemy->bWindingAttack ? Gold : FLinearColor(.78f, .12f, .1f));
@@ -1070,7 +1074,7 @@ FString UARGameWidget::TranslateNotice(const FString& Message)
         {TEXT("Collect your class weapon, then press Z"), TEXT("拾取对应职业武器后按 Z 装备。")},
         {TEXT("Collect LeatherArmor, then press X"), TEXT("拾取皮甲后按 X 装备。")},
         {TEXT("Collect RunicCharm, then press C"), TEXT("拾取符文护符后按 C 装备。")},
-        {TEXT("HEXER AIMING - move sideways to dodge the bolt"), TEXT("术士正在瞄准，横向移动躲避弹体！")},
+        {TEXT("HEXER AIMING - move sideways to dodge the bolt"), TEXT("术士已锁定射线，向两侧闪避！")},
         {TEXT("Return to camp to manage talents and supplies"), TEXT("请回到营地管理天赋与补给。")},
         {TEXT("Cannot prepare: check stash, class or carry limit"), TEXT("无法准备：请检查库存、职业和携带上限。")},
         {TEXT("Vitality permanently upgraded"), TEXT("永久生命天赋已升级。")},
