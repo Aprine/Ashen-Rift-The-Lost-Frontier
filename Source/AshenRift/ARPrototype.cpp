@@ -637,18 +637,21 @@ void AAREnemy::Died()
     bHasTarget = bWindingAttack = false;
     SetActorEnableCollision(false);
     GetCharacterMovement()->StopMovementImmediately();
-    auto* Loot = GetWorld()->SpawnActor<AARLoot>(AARLoot::StaticClass(), GetActorLocation() - FVector(0, 0, 40), FRotator::ZeroRotator);
+    FActorSpawnParameters LootParams;
+    LootParams.Owner = this;
+    auto* Loot = GetWorld()->SpawnActor<AARLoot>(AARLoot::StaticClass(),
+        GetActorLocation() - FVector(0, 0, 40), FRotator::ZeroRotator, LootParams);
     if (Loot) { Loot->ItemID = TEXT("Gold"); Loot->Quantity = GoldReward; }
     if (RuneReward > 0)
     {
         const FTransform Transform(GetActorLocation() + FVector(-65, 0, -40));
-        auto* Rune = GetWorld()->SpawnActorDeferred<AARLoot>(AARLoot::StaticClass(), Transform);
+        auto* Rune = GetWorld()->SpawnActorDeferred<AARLoot>(AARLoot::StaticClass(), Transform, this);
         if (Rune) { Rune->ItemID = TEXT("Rune"); Rune->Quantity = RuneReward; UGameplayStatics::FinishSpawningActor(Rune, Transform); }
     }
     if (!DropItemID.IsNone())
     {
         const FTransform Transform(GetActorLocation() + FVector(65, 0, -40));
-        auto* Gear = GetWorld()->SpawnActorDeferred<AARLoot>(AARLoot::StaticClass(), Transform);
+        auto* Gear = GetWorld()->SpawnActorDeferred<AARLoot>(AARLoot::StaticClass(), Transform, this);
         if (Gear) { Gear->ItemID = DropItemID; Gear->Quantity = 1; UGameplayStatics::FinishSpawningActor(Gear, Transform); }
     }
     const float FallDuration = Feedback->PlayEnemyFall();

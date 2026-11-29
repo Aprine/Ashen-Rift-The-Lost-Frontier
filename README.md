@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.31 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.32 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -97,7 +97,7 @@ Switch between the Warrior and Mage in town to see each model. In a dungeon, use
 
 Hold a movement direction and press **Shift** to dodge. With no movement input, the dodge follows the character's facing. Dodging out of either extraction portal interrupts the channel.
 
-In Random Ruins, take the blue portal to extract in three seconds. For a higher payout, defeat the elite to unseal the gold portal, cross the Warden's room and hold the gold portal for five seconds. The Warden can be bypassed. The route map shows whether the portal is sealed and how many bonus runes are at stake.
+In Random Ruins, take the blue portal to extract in three seconds. For a higher payout, defeat the elite to unseal the gold portal, cross the Warden's room and hold the gold portal for five seconds. The route map shows the seal and the gold portal's rune bonus, plus the optional Warden's defeat status and guaranteed Runic Charm.
 
 Check **M** before taking a detour. The map shows your current runes and whether treatment can help at your current health and gold. The abandoned infirmary off the shop has two unguarded potions and a separate treatment station. Pay 12 run gold to restore up to 40 missing health once per run. The reliquary off the storeroom has two runes guarded by a Hexer. Press **E** at the chest. The map shows the reward and whether it is guarded, available or claimed. After collecting the reliquary chest, the optional Ember Altar warns for two seconds before releasing a pulse. Survive the pulse while inside the marked circle to earn one to three extra runes. A well-timed dodge can avoid the damage.
 
@@ -197,6 +197,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.32 direct blue extraction and Warden-to-gold route | [Warden route comparison](Docs/37_Ruins_Warden_Route_Comparison.md) |
 | Version 0.31 Warden hit timing and dodge checks | [Warden combat validation](Docs/36_Warden_Combat_Timing.md) |
 | Version 0.30 Ember Altar warning and pulse | [Ember Altar feedback](Docs/35_Ember_Altar_Feedback.md) |
 | Version 0.29 Hexer attack warning | [Hexer attack warning](Docs/34_Hexer_Attack_Warning.md) |

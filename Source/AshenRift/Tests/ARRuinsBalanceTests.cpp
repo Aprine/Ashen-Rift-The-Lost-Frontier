@@ -35,6 +35,8 @@ namespace
         FAutomationTestBase& Test;
         const bool bMage = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceMage"));
         const bool bGold = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceGold"));
+        const bool bWarden = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceWarden"));
+        const bool bWardenComparison = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceWardenComparison"));
         const bool bAltar = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceAltar"));
         const bool bTreatment = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceTreatment"));
         const bool bHoldPotions = FParse::Param(FCommandLine::Get(), TEXT("ARBalanceHoldPotions"));
@@ -55,6 +57,17 @@ namespace
         float DamageTaken = 0.f;
         float LastHealth = 0.f;
         float TreatmentHealing = 0.f;
+        float BossLegStart = 0.f;
+        float BossLegEnd = 0.f;
+        float BossDamageStart = 0.f;
+        float BossDamageEnd = 0.f;
+        int32 BossPotionsStart = 0;
+        int32 BossPotionsEnd = 0;
+        int32 CharmsBeforeBoss = 0;
+        int32 WardenDodges = 0;
+        int32 WardenDropsOutsideRoom = 0;
+        TWeakObjectPtr<AARBoss> Warden;
+        TArray<TWeakObjectPtr<AARLoot>> WardenDrops;
         bool bTreatmentDecided = false;
         bool bDeparted = false;
         bool bStarted = false;
@@ -99,6 +112,39 @@ namespace
             return true;
         }
 
+        bool AvoidWarden(AARPlayerCharacter* Player, const AARBoss& Boss, float Now)
+        {
+            if (Boss.WindingAttack() == EARWardenAttack::None) return false;
+            const auto& Warning = Boss.WarningFootprint();
+            const float Left = Boss.WarningImpactAt() - Now;
+            const FVector Location = Player->GetActorLocation();
+            if (Left > .38f) return false;
+            if (!Warning.Contains2D(Location))
+            {
+                Player->GetCharacterMovement()->StopMovementImmediately();
+                return true;
+            }
+            const FVector Offset = Location - Warning.Center;
+            const FVector Away = Offset.SizeSquared2D() > FMath::Square(20.f) ? Offset.GetSafeNormal2D() :
+                (Location - Boss.GetActorLocation()).GetSafeNormal2D();
+            if (Player->DodgeCooldownRemaining() > 0.f)
+            {
+                FVector Safe = Warning.Center + Away * (Warning.Radius + 75.f);
+                Safe.Z = Location.Z;
+                Walk(Player, Safe);
+                return true;
+            }
+            if (Left <= .15f && Left > 0.f)
+            {
+                Player->ConsumeMovementInputVector();
+                Player->AddMovementInput(Away);
+                Player->Dodge();
+                if (Player->IsDodging()) ++WardenDodges;
+                return true;
+            }
+            return false;
+        }
+
         static void CollectRoom(UWorld* World, AARPlayerCharacter* Player, const AARExpeditionBranchWing* Wing, int32 Room)
         {
             for (TActorIterator<AARLoot> It(World); It; ++It)
@@ -109,9 +155,11 @@ namespace
         {
             AARLoot* Nearest = nullptr;
             float Best = MAX_flt;
+            const bool bWardenLeg = bWarden && Room == ToRoom(EARBranchRoom::Boss);
             for (TActorIterator<AARLoot> It(World); It; ++It)
             {
-                if (Wing->RoomAt(It->GetActorLocation()) != Room) continue;
+                if (bWardenLeg ? !WardenDrops.Contains(TWeakObjectPtr<AARLoot>(*It)) :
+                    Wing->RoomAt(It->GetActorLocation()) != Room) continue;
                 if (It->ItemID != TEXT("Gold") && It->ItemID != TEXT("Rune") &&
                     !Player->Inventory->CanAdd(It->ItemID, It->Quantity)) continue;
                 const float Distance = FVector::DistSquared(Player->GetActorLocation(), It->GetActorLocation());
@@ -145,10 +193,23 @@ namespace
             if (State->Summary.bSuccess)
                 for (const auto& Pair : State->Summary.Loot)
                     if (UAREquipmentComponent::IsEquipment(Pair.Key)) Gear += Pair.Value;
-            UE_LOG(LogTemp, Display, TEXT("AR_RUINS_SAMPLE seed=%d class=%s tier=%d route=%s outcome=%s seconds=%.2f damage=%.1f potions=%d gold=%d runes=%d gear=%d hp=%.1f spent=%d treatment=%.1f bankedpotions=%d"),
-                Seed, bMage ? TEXT("Mage") : TEXT("Warrior"), Tier, bAltar ? TEXT("Altar") : bTreatment ? TEXT("Treatment") : bGold ? TEXT("Gold") : TEXT("Blue"),
+            FString WardenMetrics;
+            if (bWardenComparison)
+            {
+                const float LegSeconds = BossLegStart > 0.f ? (BossLegEnd > 0.f ? BossLegEnd - BossLegStart :
+                    StartedAt + Seconds - BossLegStart) : 0.f;
+                const float LegDamage = BossLegStart > 0.f ? (BossLegEnd > 0.f ? BossDamageEnd : DamageTaken) - BossDamageStart : 0.f;
+                const int32 LegPotions = BossLegStart > 0.f ? (BossLegEnd > 0.f ? BossPotionsEnd : Potions) - BossPotionsStart : 0;
+                WardenMetrics = FString::Printf(TEXT(" boss=%d bossleg=%.2f bossdamage=%.1f bosspots=%d dodges=%d charm=%d bonus=%d bossout=%d"),
+                    State->bBossDefeated ? 1 : 0, LegSeconds, LegDamage, LegPotions, WardenDodges,
+                    State->Profile->Stash.FindRef(AARExpeditionBranchWing::BossReward()), State->Summary.ExtractionBonusRunes,
+                    WardenDropsOutsideRoom);
+            }
+            UE_LOG(LogTemp, Display, TEXT("AR_RUINS_SAMPLE seed=%d class=%s tier=%d route=%s outcome=%s seconds=%.2f damage=%.1f potions=%d gold=%d runes=%d gear=%d hp=%.1f spent=%d treatment=%.1f bankedpotions=%d%s"),
+                Seed, bMage ? TEXT("Mage") : TEXT("Warrior"), Tier,
+                bAltar ? TEXT("Altar") : bTreatment ? TEXT("Treatment") : bWarden ? TEXT("GoldWarden") : bGold ? TEXT("Gold") : TEXT("Blue"),
                 Outcome, Seconds, DamageTaken, Potions, State->Profile->BankGold, State->Profile->BankRunes, Gear,
-                LastHealth, State->GoldSpent, TreatmentHealing, State->Profile->Stash.FindRef(TEXT("Potion")));
+                LastHealth, State->GoldSpent, TreatmentHealing, State->Profile->Stash.FindRef(TEXT("Potion")), *WardenMetrics);
         }
 
     public:
@@ -174,6 +235,7 @@ namespace
             {
                 if (!Mode->IsExpeditionTown()) return false;
                 State->Profile->HighestExpeditionTier = UARRunGameInstance::MaxExpeditionTier;
+                if (bWardenComparison) State->Profile->bCompletedFirstRuinsGuide = true;
                 if (!Test.TestTrue(TEXT("Start a fresh profile on the chosen class, seed and tier"),
                     State->SelectExpeditionTier(Tier) && Player->SelectClass(bMage ? EARPlayerClass::Mage : EARPlayerClass::Warrior) &&
                     Mode->DepartTown(Player, AARPrototypeGameMode::RandomRuinsDeparture))) return true;
@@ -191,7 +253,9 @@ namespace
                 if (State->Phase != EARRunPhase::InDungeon || Now < .75f) return false;
                 if (!Test.TestTrue(TEXT("The selected seed and tier are active"), State->Seed == Seed && State->ExpeditionTier == Tier)) return true;
                 Route = { EARBranchRoom::Guard };
-                if (bGold) Route.Append({ EARBranchRoom::Elite, EARBranchRoom::DeepExit });
+                if (bWardenComparison) Route.Insert(EARBranchRoom::Entry, 0);
+                if (bWarden) Route.Append({ EARBranchRoom::Elite, EARBranchRoom::Boss, EARBranchRoom::DeepExit });
+                else if (bGold) Route.Append({ EARBranchRoom::Elite, EARBranchRoom::DeepExit });
                 else
                 {
                     if (bAltar)
@@ -209,8 +273,12 @@ namespace
                     Route.Add(EARBranchRoom::Exit);
                 }
                 for (TActorIterator<AAREnemy> It(World); It; ++It)
+                {
                     Encounters.Add(Wing->RoomAt(It->GetActorLocation()), TWeakObjectPtr<AAREnemy>(*It));
-                CollectRoom(World, Player, Wing, ToRoom(EARBranchRoom::Entry));
+                    if (auto* Boss = Cast<AARBoss>(*It)) Warden = Boss;
+                }
+                if (bWarden && !Test.TestTrue(TEXT("The route includes a real Warden"), Warden.IsValid())) return true;
+                if (!bWardenComparison) CollectRoom(World, Player, Wing, ToRoom(EARBranchRoom::Entry));
                 StartedAt = Now;
                 LastHealth = Player->Health->CurrentHealth;
                 bStarted = true;
@@ -218,15 +286,49 @@ namespace
             const float Health = Player->Health->CurrentHealth;
             DamageTaken += FMath::Max(0.f, LastHealth - Health);
             LastHealth = Health;
-            if (State->Phase == EARRunPhase::Result || Now > StartedAt + 100.f)
+            if (State->Phase == EARRunPhase::Result || Now > StartedAt + (bWarden ? 150.f : 100.f))
             {
                 const TCHAR* Outcome = State->Phase != EARRunPhase::Result ? TEXT("timeout") :
                     State->Summary.bSuccess ? TEXT("extracted") : TEXT("died");
                 Record(State, Now - StartedAt, Outcome);
+                if (bWardenComparison && State->Phase == EARRunPhase::Result && State->Summary.bSuccess)
+                {
+                    Test.TestEqual(TEXT("The selected portal pays the actual run bonus"), State->Summary.ExtractionBonusRunes,
+                        bWarden ? Wing->DeepExtractionPortal()->BonusRunes() : 0);
+                    Test.TestEqual(TEXT("Settlement reflects the correct Warden outcome"), State->Summary.bBossDefeated, bWarden);
+                    if (bWarden)
+                        Test.TestTrue(TEXT("The Warden's additional charm reaches the stash"),
+                            State->Profile->Stash.FindRef(Wing->BossReward()) > CharmsBeforeBoss);
+                }
                 UGameplayStatics::DeleteGameInSlot(State->GetProfileSlot(), 0);
+                if (bWardenComparison) UGameplayStatics::DeleteGameInSlot(State->GetProfileSlot() + TEXT("_Backup"), 0);
                 return true;
             }
             if (State->Phase != EARRunPhase::InDungeon) return false;
+            const EARBranchRoom GoalRoom = Route[Leg];
+            if (GoalRoom == EARBranchRoom::Boss)
+            {
+                if (BossLegStart == 0.f)
+                {
+                    BossLegStart = Now;
+                    BossDamageStart = DamageTaken;
+                    BossPotionsStart = Potions;
+                    CharmsBeforeBoss = Player->Inventory->Count(Wing->BossReward());
+                }
+                if (State->bBossDefeated && BossLegEnd == 0.f)
+                {
+                    BossLegEnd = Now;
+                    BossDamageEnd = DamageTaken;
+                    BossPotionsEnd = Potions;
+                    if (Warden.IsValid())
+                        for (TActorIterator<AARLoot> It(World); It; ++It)
+                            if (It->GetOwner() == Warden.Get())
+                            {
+                                WardenDrops.Add(*It);
+                                if (Wing->RoomAt(It->GetActorLocation()) != ToRoom(EARBranchRoom::Boss)) ++WardenDropsOutsideRoom;
+                            }
+                }
+            }
             const bool bSavingPotionForTreatment = bTreatment && !bTreatmentDecided &&
                 (bHoldPotions || Route[Leg] == EARBranchRoom::SideRoom) && Health > Player->Health->MaxHealth * .45f;
             if (!bSavingPotionForTreatment && Health <= Player->Health->MaxHealth - 28.f &&
@@ -238,7 +340,6 @@ namespace
                 LastHealth = Player->Health->CurrentHealth;
             }
 
-            const EARBranchRoom GoalRoom = Route[Leg];
             const int32 Room = ToRoom(GoalRoom);
             if (Player->IsDodging()) return false;
             if (GoalRoom == EARBranchRoom::DeepExit && Wing->RoomAt(Player->GetActorLocation()) == ToRoom(EARBranchRoom::Boss))
@@ -258,6 +359,8 @@ namespace
                 }
             if (Nearest)
             {
+                if (const auto* Boss = Cast<AARBoss>(Nearest))
+                    if (AvoidWarden(Player, *Boss, Now)) return false;
                 if (!Fight(Player, PC, Nearest))
                 {
                     const FVector Towards = (Nearest->GetActorLocation() - Player->GetActorLocation()).GetSafeNormal2D();
@@ -319,7 +422,8 @@ bool FARRuinsBalanceSample::RunTest(const FString&)
     int32 Tier = 0, Seed = 0;
     const TCHAR* Cmd = FCommandLine::Get();
     const int32 Detours = int32(FParse::Param(Cmd, TEXT("ARBalanceAltar"))) +
-        int32(FParse::Param(Cmd, TEXT("ARBalanceGold"))) + int32(FParse::Param(Cmd, TEXT("ARBalanceTreatment")));
+        int32(FParse::Param(Cmd, TEXT("ARBalanceGold"))) + int32(FParse::Param(Cmd, TEXT("ARBalanceTreatment"))) +
+        int32(FParse::Param(Cmd, TEXT("ARBalanceWarden")));
     if (!FParse::Param(FCommandLine::Get(), TEXT("ARTestProfile")) ||
         !FParse::Value(FCommandLine::Get(), TEXT("ARBalanceTier="), Tier) ||
         !FParse::Value(FCommandLine::Get(), TEXT("ARExpeditionSeed="), Seed) ||

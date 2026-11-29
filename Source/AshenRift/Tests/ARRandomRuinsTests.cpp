@@ -218,6 +218,8 @@ public:
             if (!Test.TestTrue(TEXT("M shows a trackable boss and gold portal with its sealed reward preview"),
                 UI->CurrentScreen() == EARUIScreen::BranchMap && UI->FindAction(TEXT("TrackBranchRoom"), Room(EARBranchRoom::Boss)) &&
                 UI->LabelText(TEXT("BranchEnemies")).Contains(TEXT("首领 1")) &&
+                UI->LabelText(TEXT("BossRouteStatus")).Contains(TEXT("守望者可绕行")) &&
+                UI->LabelText(TEXT("BossRouteStatus")).Contains(TEXT("符文护符")) &&
                 UI->FindAction(TEXT("TrackBranchRoom"), Room(EARBranchRoom::DeepExit)) &&
                 UI->LabelText(TEXT("DeepExitStatus")).Contains(TEXT("额外 2 枚符文")))) return true;
             const int32 Side = Room(EARBranchRoom::SideRoom);
@@ -319,6 +321,10 @@ public:
                 State->bBossDefeated && Wing->LivingEnemies(Room(EARBranchRoom::Boss)) == 0)) return true;
             for (TActorIterator<AAREnemy> It(World); It; ++It) It->Destroy();
             Player->SetActorLocation(RescueStart);
+            Player->ToggleBranchMap();
+            if (!Test.TestTrue(TEXT("The route map updates after the Warden falls"),
+                UI->LabelText(TEXT("BossRouteStatus")).Contains(TEXT("守望者已击败")) &&
+                UI->ExecuteAction(TEXT("Close")))) return true;
             for (TActorIterator<AARLoot> It(World); It; ++It)
                 if (Wing->RoomAt(It->GetActorLocation()) == Room(EARBranchRoom::Boss)) It->TryCollect(Player);
             if (!Test.TestTrue(TEXT("Boss loot is real inventory and run currency"),

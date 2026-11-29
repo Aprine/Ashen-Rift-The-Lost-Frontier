@@ -20,6 +20,22 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.32 — 2026-11-29
+
+### Changed
+
+- The Random Ruins map names the optional Warden's Runic Charm and updates the line after the boss falls. The gold portal continues to show its separate seal and rune bonus.
+- Added `CompareRuins.ps1 -WardenComparison` to compare direct blue extraction with a Warden clear and gold extraction. Both routes collect loot by proximity. The comparison records the Warden leg, potion costs and the actual banked charm and bonus. [Route comparison](Docs/37_Ruins_Warden_Route_Comparison.md)
+
+### Fixed
+
+- The sampler follows drops from the defeated Warden across room boundaries and verifies that the additional Runic Charm reached the stash.
+
+### Validation
+
+- All 16 benchmark runs extracted across both classes, seeds 9 and 28, and tiers 1 and 3. Warden-to-gold runs took 31.07–46.04 seconds longer than their blue counterparts, and the Warden reward and portal bonus reached the stash in all eight gold runs.
+- All 24 automated regressions passed, alongside the UE4.27.2 Development Editor build and Blueprint compilation. The rendered route-map test verified the Warden line and produced a complete 1600 × 900 screenshot.
+
 ## 0.31 — 2026-11-29
 
 ### Changed

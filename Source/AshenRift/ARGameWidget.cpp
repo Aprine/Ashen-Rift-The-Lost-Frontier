@@ -262,7 +262,7 @@ void UARGameWidget::BuildBranchMap()
         Text(ModalBody, TEXT(""), 15, Cyan, TEXT("RuinsSideRoomStatus"));
         if (IsValid(OpenBranch->RuinsAltar())) Text(ModalBody, TEXT(""), 15, Gold, TEXT("RuinsAltarStatus"));
         if (IsValid(OpenBranch->RuinsTreatment())) Text(ModalBody, TEXT(""), 15, Cyan, TEXT("RuinsTreatmentStatus"));
-        Text(ModalBody, TEXT("蓝阵撤离需 3 秒。首领可绕行，击败会掉落符文饰品。"), 15, Muted);
+        Text(ModalBody, TEXT(""), 15, Muted, TEXT("BossRouteStatus"));
         Text(ModalBody, TEXT(""), 15, Gold, TEXT("DeepExitStatus"));
     }
     Text(ModalBody, OpenBranch->bStandalone ?
@@ -414,7 +414,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.31 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.32 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -791,6 +791,9 @@ FString UARGameWidget::LabelText(FName Key) const
         return OpenBranch->RuinsAltar()->MapStatus();
     if (Key == TEXT("RuinsTreatmentStatus") && OpenBranch.IsValid() && IsValid(OpenBranch->RuinsTreatment()))
         return OpenBranch->RuinsTreatment()->MapStatus(P);
+    if (Key == TEXT("BossRouteStatus") && OpenBranch.IsValid() && OpenBranch->bStandalone)
+        return S->bBossDefeated ? FString(TEXT("蓝阵 3 秒  ·  守望者已击败")) :
+            FString::Printf(TEXT("蓝阵 3 秒  ·  守望者可绕行  ·  击败掉落 %s"), *ItemName(OpenBranch->BossReward()));
     if (Key == TEXT("DeepExitStatus") && OpenBranch.IsValid())
     {
         if (const auto* Portal = OpenBranch->DeepExtractionPortal())

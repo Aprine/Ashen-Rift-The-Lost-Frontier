@@ -5,6 +5,7 @@ param(
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Label = 'current',
     [switch]$AltarComparison,
     [switch]$TreatmentComparison,
+    [switch]$WardenComparison,
     [switch]$WalkLoot,
     [switch]$HoldPotionsForTreatment
 )
@@ -13,15 +14,18 @@ $ErrorActionPreference = 'Stop'
 if ($HoldPotionsForTreatment -and !$TreatmentComparison) {
     throw '-HoldPotionsForTreatment requires -TreatmentComparison.'
 }
+if (@($AltarComparison, $TreatmentComparison, $WardenComparison).Where({ $_.IsPresent }).Count -gt 1) {
+    throw 'Choose one comparison mode per run.'
+}
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UE4Editor-Cmd.exe'
 $project = Join-Path $projectRoot 'AshenRift.uproject'
 $outputDir = Join-Path $projectRoot "Saved\RuinsBalance_$Label"
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 
-$routes = if ($AltarComparison -and $TreatmentComparison) { throw 'Choose only one side room per seed.' }
-    elseif ($AltarComparison) { @('Blue', 'Altar') }
+$routes = if ($AltarComparison) { @('Blue', 'Altar') }
     elseif ($TreatmentComparison) { @('Blue', 'Treatment') }
+    elseif ($WardenComparison) { @('Blue', 'GoldWarden') }
     else { @('Blue', 'Gold') }
 $cases = foreach ($level in $Tier) {
     foreach ($role in @('Warrior', 'Mage')) {
@@ -38,12 +42,14 @@ $cases = foreach ($level in $Tier) {
             )
             if ($role -eq 'Mage') { $arguments += '-ARBalanceMage' }
             if ($route -eq 'Gold') { $arguments += '-ARBalanceGold' }
+            if ($route -eq 'GoldWarden') { $arguments += '-ARBalanceWarden' }
+            if ($WardenComparison) { $arguments += '-ARBalanceWardenComparison' }
             if ($route -eq 'Altar') { $arguments += '-ARBalanceAltar' }
             if ($route -eq 'Treatment') {
                 $arguments += '-ARBalanceTreatment'
                 if ($HoldPotionsForTreatment) { $arguments += '-ARBalanceHoldPotions' }
             }
-            if ($WalkLoot) { $arguments += '-ARBalanceWalkLoot' }
+            if ($WalkLoot -or $WardenComparison) { $arguments += '-ARBalanceWalkLoot' }
 
             $startedAt = Get-Date
             & $editor @arguments *> $log
