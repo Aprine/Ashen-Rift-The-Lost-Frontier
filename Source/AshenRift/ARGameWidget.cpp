@@ -414,7 +414,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Gap(ModalBody, 16);
         Button(ModalBody, TEXT(""), TEXT("Sound"), 0, TEXT("SoundLabel"));
         Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.30 课程原型  /  单人地牢探索与撤离"), 13, Muted);
+        Text(ModalBody, TEXT("0.31 课程原型  /  单人地牢探索与撤离"), 13, Muted);
     }
     else if (Screen == EARUIScreen::Camp)
     {
@@ -696,13 +696,19 @@ FString UARGameWidget::LabelText(FName Key) const
         for (TActorIterator<AARBoss> It(GetWorld()); It; ++It)
             if (!It->Health->bDead)
             {
+                const TCHAR* Move = nullptr;
+                const TCHAR* Exit = nullptr;
                 switch (It->WindingAttack())
                 {
-                case EARWardenAttack::Slam: return TEXT("灰烬守望者  /  砸地，离开圆圈");
-                case EARWardenAttack::Sweep: return TEXT("灰烬守望者  /  横扫，离开扇形");
-                case EARWardenAttack::Punch: return TEXT("灰烬守望者  /  近身重击，向侧面闪避");
-                default: return TEXT("灰烬守望者");
+                case EARWardenAttack::Slam: Move = TEXT("砸地"); Exit = TEXT("离开圆圈"); break;
+                case EARWardenAttack::Sweep: Move = TEXT("横扫"); Exit = TEXT("离开扇形"); break;
+                case EARWardenAttack::Punch: Move = TEXT("近身重击"); Exit = TEXT("向侧面闪避"); break;
+                default: break;
                 }
+                if (!Move) return TEXT("灰烬守望者");
+                const float Left = FMath::Max(0.f, It->WarningImpactAt() - GetWorld()->GetTimeSeconds());
+                return FString::Printf(TEXT("灰烬守望者  /  %s  %.2f 秒  ·  %s"), Move, Left,
+                    It->WarningFootprint().Contains2D(P->GetActorLocation()) ? Exit : TEXT("已在地面标记外"));
             }
     if (Key == TEXT("ClassWarrior")) return Mage ? TEXT("选择战士 [1]") : TEXT("✓ 战士 [1]");
     if (Key == TEXT("ClassMage")) return Mage ? TEXT("✓ 法师 [2]") : TEXT("选择法师 [2]");

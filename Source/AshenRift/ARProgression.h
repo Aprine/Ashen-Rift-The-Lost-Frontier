@@ -48,6 +48,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bHurtsPlayer = true;
     bool bShowDefaultWarning = true;
 private:
+    friend class AARBoss;
+    void ResolveImpact();
     float ResolveAt = 0;
     bool bResolved = false;
 };
@@ -67,6 +69,7 @@ public:
     float WarningImpactAt() const { return ImpactAt; }
 protected:
     virtual void Died() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     void CancelAttack();
     void ResolveMelee(AARPlayerCharacter* Player);

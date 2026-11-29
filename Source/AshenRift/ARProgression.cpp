@@ -289,7 +289,12 @@ void AARBlastZone::Tick(float DeltaSeconds)
     if (!State || !IsValid(GetOwner()) || GetOwner()->IsActorBeingDestroyed() ||
         (Enemy && Enemy->Health->bDead) || State->Phase != EARRunPhase::InDungeon)
     { Destroy(); return; }
-    if (bResolved || GetWorld()->GetTimeSeconds() < ResolveAt) return;
+    if (GetWorld()->GetTimeSeconds() >= ResolveAt) ResolveImpact();
+}
+
+void AARBlastZone::ResolveImpact()
+{
+    if (bResolved) return;
     bResolved = true;
     AARImpactEffect::Spawn(this, GetActorLocation() + FVector(0, 0, 20), 0, bHurtsPlayer ? FLinearColor(1, .16f, .04f) : FLinearColor(1, .7f, .1f));
     if (bHurtsPlayer) if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->PlayCue(EARFeedbackCue::Blast, GetActorLocation());
@@ -363,6 +368,8 @@ void AARBoss::StartAttack(EARWardenAttack Move, AARPlayerCharacter* Player, floa
         Zone->Delay = Windup;
         Zone->bShowDefaultWarning = !Telegraph->Show(Footprint, Color, Player);
         UGameplayStatics::FinishSpawningActor(Zone, Transform);
+        // The Warden resolves this blast on the same tick that ends its warning.
+        Zone->SetActorTickEnabled(false);
         Blast = Zone;
         NextCastAt = Now + 4.5f;
     }
@@ -426,11 +433,13 @@ void AARBoss::Tick(float DeltaSeconds)
             Telegraph->SetProgress((Now - WindupStartedAt) / (ImpactAt - WindupStartedAt));
             return;
         }
-        if (bWindingAttack) ResolveMelee(Player);
+        if (bCasting)
+        {
+            if (auto* Zone = Blast.Get()) Zone->ResolveImpact();
+        }
+        else ResolveMelee(Player);
         Feedback->FinishWardenWindup();
-        Telegraph->Hide();
-        Attack = EARWardenAttack::None;
-        bCasting = bWindingAttack = false;
+        CancelAttack();
         return;
     }
 
@@ -449,6 +458,12 @@ void AARBoss::Died()
     CancelAttack();
     if (auto* State = GetRun(this)) { State->bBossDefeated = true; State->OnChanged.Broadcast(); }
     Super::Died();
+}
+
+void AARBoss::EndPlay(const EEndPlayReason::Type Reason)
+{
+    CancelAttack();
+    Super::EndPlay(Reason);
 }
 
 AARShop::AARShop()

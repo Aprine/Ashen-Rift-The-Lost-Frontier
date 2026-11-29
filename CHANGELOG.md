@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.31 — 2026-11-29
+
+### Changed
+
+- The Warden's boss panel counts down to impact and updates its instruction when the player steps beyond the ground marking.
+- The ground slam now resolves on the Warden's attack update, which also clears its telegraph and HUD countdown. [Dual-class timing checks](Docs/36_Warden_Combat_Timing.md)
+
+### Validation
+
+- The Warden timing suite checks 28 cases across Warrior and Mage, covering the rim, the sides of both melee sectors, early and timed dodges, and damage and cleanup on the impact update.
+- All 24 automated regressions passed, alongside the UE4.27.2 Development Editor build and Blueprint compilation. The rendered run shows all three warnings and the updated boss panel.
+
 ## 0.30 — 2026-11-29
 
 ### Changed
