@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.46 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.47 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -119,6 +119,8 @@ In Dungeon 3, find the **route board**, press **E**, then press **4** to preview
 In Dungeon 1, approach the long table under the wooden **商店** sign and press **E** to trade with the gold earned on the current run.
 
 Approach a purple circle at a descending staircase and press **E** to continue from Dungeon 1 to Dungeon 2, from Dungeon 2 to Dungeon 3, or from Dungeon 3 to the Warden arena. Carried gear, health and run loot travel with you. Use a blue extraction portal to bank the loot.
+
+Invisible barriers block selected exposed stairway edges in Dungeons 1–3 and the Warden arena to prevent falls into the void.
 
 Enemy and Warden health bars appear when the enemy is visible from the camera. Dungeon passages use open arches. In generated ruins, door beams block the camera while the opening stays clear for dodging. A hit through a clear opening alerts the Warden, which pursues the attacker as far as the terrain allows.
 

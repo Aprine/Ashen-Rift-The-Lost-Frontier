@@ -20,6 +20,13 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.47 — 2026-12-01
+
+### Changed
+
+- Integrated manually placed invisible collision barriers in Dungeons 1–3 and the Warden arena to block falls into the void.
+- Integrated surrounding geometry and lighting edits and four additional trees in town.
+
 ## 0.46 — 2026-12-01
 
 ### Added
