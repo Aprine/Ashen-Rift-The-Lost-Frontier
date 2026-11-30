@@ -23,6 +23,7 @@
 #include "Builders/CubeBuilder.h"
 #include "Model.h"
 #include "Components/BrushComponent.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Engine/Level.h"
 #include "RenderingThread.h"
 #endif
@@ -325,16 +326,24 @@ bool UARDungeonEditorLibrary::ResizeNavigationBounds(AActor* Actor, FVector Cent
         Bounds->Brush = NewObject<UModel>(Bounds, NAME_None, RF_Transactional);
         Bounds->Brush->Initialize(Bounds, true);
     }
-    Bounds->GetBrushComponent()->Brush = Bounds->Brush;
+    auto* BrushComponent = Bounds->GetBrushComponent();
+    BrushComponent->Brush = Bounds->Brush;
     auto* Builder = NewObject<UCubeBuilder>(Bounds);
     Builder->X = Extent.X * 2; Builder->Y = Extent.Y * 2; Builder->Z = Extent.Z * 2;
     Bounds->BrushBuilder = Builder;
     if (!Builder->Build(World, Bounds)) return false;
-    Bounds->GetBrushComponent()->BuildSimpleBrushCollision();
+    // Cooked brush bounds are calculated from the body setup rather than the editor polygons.
+    if (!BrushComponent->BrushBodySetup) BrushComponent->BrushBodySetup = NewObject<UBodySetup>(BrushComponent);
+    auto* BodySetup = BrushComponent->GetBodySetup();
+    BodySetup->Modify();
+    BodySetup->CollisionTraceFlag = CTF_UseSimpleAsComplex;
+    BodySetup->AggGeom.EmptyElements();
+    BodySetup->AggGeom.BoxElems.Emplace(Builder->X, Builder->Y, Builder->Z);
+    BodySetup->InvalidatePhysicsData();
     Bounds->SetActorLocation(Center);
     Bounds->SetActorHiddenInGame(true);
     Bounds->ReregisterAllComponents();
-    Bounds->GetBrushComponent()->UpdateBounds();
+    BrushComponent->UpdateBounds();
     if (auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World)) Nav->OnNavigationBoundsUpdated(Bounds);
     return Bounds->GetComponentsBoundingBox(true).GetExtent().GetMin() > 0;
 #else

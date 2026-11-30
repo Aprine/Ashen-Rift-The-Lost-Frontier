@@ -257,6 +257,7 @@ bool AARPrototypeGameMode::DepartTown(AARPlayerCharacter* Player, int32 Destinat
     const TCHAR* Map = bGenerated ? ProceduralMap : DungeonMaps[Destination];
     if (!FPackageName::DoesPackageExist(Map))
     {
+        UE_LOG(LogTemp, Warning, TEXT("Expedition map package is unavailable: %s"), Map);
         Player->ShowNotice(TEXT("Dungeon map is unavailable"));
         return false;
     }

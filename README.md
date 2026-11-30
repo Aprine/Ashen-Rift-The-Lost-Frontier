@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.39 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.40 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -97,6 +97,8 @@ $ueRoot = 'D:\Epic Games\UE_4.27'
 ```
 
 The default map is `/Game/AshenRift/Maps/Map_Hub`. Open the project in UE 4.27.2 to edit it, or use the standalone script above for cross-map gameplay. Pass `-Classic` to the play script to start `/Game/AshenRift/Maps/L_FrontierDungeon`. The earlier greybox remains available at `/Game/AshenRift/Maps/L_RandomDungeon`.
+
+UE4 **Launch On** from `Map_Hub` cooks every map required by the camp departure buttons. If an earlier staged build reports that a dungeon map is missing, run **Launch On** again from the updated project to refresh its cooked content.
 
 From the title, choose **单人游戏** (Single Player) and select a save slot. Choose a class in the camp preparation panel. Press **B** near the spawn to reopen the panel. Select an unlocked difficulty tier and click **随机遗迹** (Random Ruins) to start a generated run. Press **M** to see the full layout and select a room to track on the HUD. Choose **随机出征** (Random Expedition) or press **E** to draw an authored dungeon. The three named dungeon buttons launch practice runs.
 

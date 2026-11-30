@@ -20,6 +20,19 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.40 — 2026-11-30
+
+### Fixed
+
+- UE4 Launch On now cooks the three authored dungeons, Random Ruins, and the shop and boss sublevels when launched from the town. Camp departure works with a single explicit starting map.
+- If a dungeon package is missing from the running build, the camp message identifies missing cooked content and the game log names the package.
+- Dungeon 3 and Random Ruins retain their navigation bounds in Windows builds. The affected volumes store a box in their cooked collision data so runtime navigation can rebuild the paths after loading.
+
+### Validation
+
+- UE4.27.2 Development Editor and Game builds passed. A Windows cook requested only `Map_Hub` and produced all seven required map packages with zero errors or warnings.
+- `Tools/TestCookedExpeditions.ps1` ran three end-to-end tests against the Windows staged executable. They exercised Dungeon 1, 2 and 3, Random Expedition and Random Ruins, including the streamed shop and boss rooms, extraction, and return to town.
+
 ## 0.39 — 2026-11-30
 
 ### Fixed

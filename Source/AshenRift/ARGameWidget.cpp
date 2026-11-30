@@ -1318,7 +1318,7 @@ FString UARGameWidget::TranslateNotice(const FString& Message)
         {TEXT("Not enough mana"), TEXT("法力不足。")},
         {TEXT("Potion: restored health"), TEXT("已使用药水，恢复生命。")},
         {TEXT("Return to the camp to enter the dungeon"), TEXT("请回到营地附近再出发。")},
-        {TEXT("Dungeon map is unavailable"), TEXT("无法加载所选地牢。")},
+        {TEXT("Dungeon map is unavailable"), TEXT("当前构建缺少所选地牢地图。请重新烘焙并启动。")},
         {TEXT("Could not start the dungeon run"), TEXT("未能开始本局，请在主城重试。")},
         {TEXT("Extracting: stay inside the portal for 3 seconds"), TEXT("正在撤离：请在传送阵内停留 3 秒。")},
         {TEXT("Press E near the trader or inside the blue extraction portal"), TEXT("在商人旁或蓝色撤离阵内按 E。")},
