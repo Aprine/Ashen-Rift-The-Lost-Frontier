@@ -14,6 +14,8 @@ class UPanelWidget;
 class UOverlay;
 class UImage;
 class AARPlayerCharacter;
+class AAREnemy;
+class AARBoss;
 class AARExpeditionRouteBoard;
 class AARExpeditionBranchWing;
 class UARRunGameInstance;
@@ -56,6 +58,7 @@ public:
     void InitializeMenu(bool bShow) { bMainMenu = bShow; }
     void Refresh();
     FString LabelText(FName Key) const;
+    bool IsEnemyVisible(const AAREnemy& Enemy) const;
     UARActionButton* FindAction(FName Action, int32 Payload = 0) const { return Actions.FindRef(FName(*(Action.ToString() + FString::FromInt(Payload)))); }
     static FString ItemName(FName Item);
     static FString TranslateNotice(const FString& Message);
@@ -85,6 +88,7 @@ private:
     bool bTitleArtLoaded = false;
     TWeakObjectPtr<AARExpeditionRouteBoard> OpenBoard;
     TWeakObjectPtr<AARExpeditionBranchWing> OpenBranch;
+    TWeakObjectPtr<AARBoss> VisibleBoss;
     EARExpeditionRoute TrackedRoute{};
     int32 TrackedBranchRoom = INDEX_NONE;
     TMap<FName, FString> RouteDistances;

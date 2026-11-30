@@ -13,12 +13,13 @@ if (!(Test-Path -LiteralPath $game -PathType Leaf) -or !(Test-Path -LiteralPath 
 
 $runId = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N').Substring(0, 8)
 $runRoot = Join-Path $projectRoot "Saved/CookedExpeditionTests/$runId"
-foreach ($suite in 'Expeditions', 'RouteExpeditions', 'FirstRuinsGuide', 'RuinsTreatment', 'BranchWing') {
+foreach ($suite in 'Expeditions', 'RouteExpeditions', 'FirstRuinsGuide', 'RuinsTreatment', 'BranchWing', 'DungeonSight') {
     $run = Join-Path $runRoot $suite
     New-Item -ItemType Directory -Path $run | Out-Null
     $log = Join-Path $run 'Game.log'
     $reportDir = Join-Path $run 'Report'
     $test = "AshenRift.Integration.$suite"
+    $seed = if ($suite -eq 'DungeonSight') { 7869 } else { 9 }
 
     $start = [Diagnostics.ProcessStartInfo]::new($game)
     $start.WorkingDirectory = Split-Path -Parent $game
@@ -27,7 +28,7 @@ foreach ($suite in 'Expeditions', 'RouteExpeditions', 'FirstRuinsGuide', 'RuinsT
     $start.Arguments = @(
         ('"{0}"' -f $project),
         '/Game/AshenRift/Maps/Map_Hub', '-nullrhi', '-RenderOffscreen', '-unattended', '-nop4', '-nosplash', '-nosound',
-        '-ARTestProfile', '-ARExpeditionSeed=9',
+        '-ARTestProfile', "-ARExpeditionSeed=$seed",
         ('-UserDir="{0}/"' -f $run.Replace('\', '/')),
         ('-abslog="{0}"' -f $log),
         ('-ReportExportPath="{0}"' -f $reportDir),

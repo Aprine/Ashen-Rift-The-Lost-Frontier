@@ -27,6 +27,7 @@
 #include "Components/TextBlock.h"
 #include "Components/Border.h"
 #include "Components/ButtonSlot.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/Slider.h"
@@ -691,6 +692,12 @@ void UARGameWidget::Refresh()
                 const bool bAvailable = S->CampSupplyStatus(AARPlayerCharacter::CampItem(Row), P) == EARCampSupplyStatus::Available;
                 if (Buy->GetIsEnabled() != bAvailable) Buy->SetIsEnabled(bAvailable);
             }
+    VisibleBoss.Reset();
+    if (View == EARUIScreen::Game && P->CanPlay())
+    {
+        for (TActorIterator<AARBoss> It(GetWorld()); It; ++It)
+            if (IsEnemyVisible(**It)) { VisibleBoss = *It; break; }
+    }
     for (const auto& Pair : Labels)
     {
         const FString Value = LabelText(Pair.Key);
@@ -714,10 +721,39 @@ void UARGameWidget::Refresh()
     PromptPanel->SetVisibility(bShowStatus ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden);
     FooterPanel->SetVisibility(View == EARUIScreen::Game ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden);
     BossPanel->SetVisibility(ESlateVisibility::Collapsed);
-    if (View == EARUIScreen::Game && P->CanPlay())
-        for (TActorIterator<AARBoss> It(GetWorld()); It; ++It)
-            if (!It->Health->bDead && FVector::Dist(P->GetActorLocation(), It->GetActorLocation()) < 1800)
-            { BossPanel->SetVisibility(ESlateVisibility::SelfHitTestInvisible); BossBar->SetPercent(It->Health->CurrentHealth / It->Health->MaxHealth); break; }
+    if (const auto* Boss = VisibleBoss.Get())
+    {
+        BossPanel->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        BossBar->SetPercent(Boss->Health->CurrentHealth / Boss->Health->MaxHealth);
+    }
+}
+
+bool UARGameWidget::IsEnemyVisible(const AAREnemy& Enemy) const
+{
+    const auto* Controller = GetOwningPlayer();
+    const auto* P = Player();
+    const FVector Target = Enemy.GetActorLocation();
+    if (!Controller || !P || Enemy.Health->bDead || Enemy.IsHidden() ||
+        FVector::DistSquared(P->GetActorLocation(), Target) > FMath::Square(1800.f)) return false;
+
+    FVector Eye;
+    FRotator ViewRotation;
+    Controller->GetPlayerViewPoint(Eye, ViewRotation);
+    int32 Width, Height;
+    Controller->GetViewportSize(Width, Height);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AREnemyHud), true, P);
+    const float UpperBody = Enemy.GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * .45f;
+    for (float HeightOffset : {0.f, UpperBody})
+    {
+        const FVector Point = Target + FVector(0.f, 0.f, HeightOffset);
+        FVector2D Screen;
+        if (!Controller->ProjectWorldLocationToScreen(Point, Screen, true) ||
+            Screen.X < 0.f || Screen.Y < 0.f || Screen.X >= Width || Screen.Y >= Height) continue;
+        FHitResult Hit;
+        if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Point, ECC_Visibility, Query) || Hit.GetActor() == &Enemy)
+            return true;
+    }
+    return false;
 }
 
 FString UARGameWidget::ItemName(FName Item)
@@ -822,12 +858,11 @@ FString UARGameWidget::LabelText(FName Key) const
         return TEXT("WASD 移动 · 鼠标观察 · 左键攻击 · 空格跳跃   /   成功撤离才会保存本局战利品");
     }
     if (Key == TEXT("HudBoss"))
-        for (TActorIterator<AARBoss> It(GetWorld()); It; ++It)
-            if (!It->Health->bDead)
+        if (const auto* Boss = VisibleBoss.Get())
             {
                 const TCHAR* Move = nullptr;
                 const TCHAR* Exit = nullptr;
-                switch (It->WindingAttack())
+                switch (Boss->WindingAttack())
                 {
                 case EARWardenAttack::Slam: Move = TEXT("砸地"); Exit = TEXT("离开圆圈"); break;
                 case EARWardenAttack::Sweep: Move = TEXT("横扫"); Exit = TEXT("离开扇形"); break;
@@ -835,9 +870,9 @@ FString UARGameWidget::LabelText(FName Key) const
                 default: break;
                 }
                 if (!Move) return TEXT("灰烬守望者");
-                const float Left = FMath::Max(0.f, It->WarningImpactAt() - GetWorld()->GetTimeSeconds());
+                const float Left = FMath::Max(0.f, Boss->WarningImpactAt() - GetWorld()->GetTimeSeconds());
                 return FString::Printf(TEXT("灰烬守望者  /  %s  %.2f 秒  ·  %s"), Move, Left,
-                    It->WarningFootprint().Contains2D(P->GetActorLocation()) ? Exit : TEXT("已在地面标记外"));
+                    Boss->WarningFootprint().Contains2D(P->GetActorLocation()) ? Exit : TEXT("已在地面标记外"));
             }
     if (Key == TEXT("ClassWarrior")) return Mage ? TEXT("选择战士 [1]") : TEXT("✓ 战士 [1]");
     if (Key == TEXT("ClassMage")) return Mage ? TEXT("✓ 法师 [2]") : TEXT("选择法师 [2]");
@@ -1274,7 +1309,8 @@ int32 UARGameWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geomet
     const FVector2D HudOrigin = (Viewport - HudDesignSize * Fit) * .5f;
     TArray<FSlateRect> Occupied;
     const auto& VisiblePrompt = LabelText(TEXT("HudFirstRuins")).IsEmpty() ? PromptBounds : GuidedPromptBounds;
-    const FSlateRect Panels[] = { StatusBounds, VisiblePrompt, FooterBounds, BossBounds };
+    TArray<FSlateRect, TInlineAllocator<4>> Panels = { StatusBounds, VisiblePrompt, FooterBounds };
+    if (VisibleBoss.IsValid()) Panels.Add(BossBounds);
     for (const FSlateRect& Bounds : Panels)
     {
         const FVector2D Min = HudOrigin + Bounds.GetTopLeft() * Fit;
@@ -1292,6 +1328,7 @@ int32 UARGameWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geomet
     {
         FVector2D Screen;
         if (!GetOwningPlayer()->ProjectWorldLocationToScreen(Enemy->GetActorLocation() + FVector(0, 0, 125), Screen, true)) continue;
+        if (Screen.X < 0.f || Screen.Y < 23.f || Screen.X >= Width || Screen.Y >= Height || !IsEnemyVisible(*Enemy)) continue;
         const float Right = Enemy->bWindingAttack ? 90.f : 40.f;
         const FSlateRect Bounds(Screen.X - 40.f, Screen.Y - 23.f, Screen.X + Right, Screen.Y + 6.f);
         if (Occupied.ContainsByPredicate([&](const FSlateRect& Area) { return FSlateRect::DoRectanglesIntersect(Area, Bounds); })) continue;

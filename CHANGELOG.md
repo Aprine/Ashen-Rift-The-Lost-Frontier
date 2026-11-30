@@ -20,6 +20,19 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.42 — 2026-11-30
+
+### Fixed
+
+- Enemy nameplates and the Warden HUD check camera framing and world occlusion before displaying health.
+- Eight upright wooden leaves in Dungeons 2 and 3 sit beside their arches with fitted collision for characters, camera and projectiles.
+- The Warden tracks the player after taking damage, including hits from beyond its usual detection range.
+
+### Validation
+
+- UE4.27.2 Editor, Game and Blueprint builds passed. The final Windows staged executable passed all six cooked expedition suites.
+- Random Expedition seed 7869 at tier 3 verified Dungeon 2 door clearance, guard and Warden health bar occlusion, a shot stopped by cover, and a valid Mage hit followed by the Warden's pursuit. The three authored dungeons still passed the return and extraction checks.
+
 ## 0.41 — 2026-11-30
 
 ### Fixed

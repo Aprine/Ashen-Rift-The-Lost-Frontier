@@ -343,6 +343,19 @@ AARBoss::AARBoss()
     Telegraph->SetupAttachment(RootComponent);
 }
 
+float AARBoss::TakeDamage(float Amount, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer)
+{
+    auto* Player = EventInstigator ? Cast<AARPlayerCharacter>(EventInstigator->GetPawn()) : nullptr;
+    const float Before = Health->CurrentHealth;
+    const float Applied = Super::TakeDamage(Amount, Event, EventInstigator, Causer);
+    if (IsValid(Player) && !Health->bDead && Health->CurrentHealth < Before && ProvokedPlayer.Get() != Player)
+    {
+        ProvokedPlayer = Player;
+        NextPathAt = 0.f;
+    }
+    return Applied;
+}
+
 void AARBoss::StartAttack(EARWardenAttack Move, AARPlayerCharacter* Player, float Now)
 {
     const bool bSlam = Move == EARWardenAttack::Slam;
@@ -443,7 +456,7 @@ void AARBoss::Tick(float DeltaSeconds)
         return;
     }
 
-    if (!CanPursue(Player)) return;
+    if (ProvokedPlayer.Get() != Player && !CanPursue(Player)) return;
     if (!ClearSight(Player)) { Pursue(Player); return; }
     const FVector Offset = Player->GetActorLocation() - GetActorLocation();
     SetActorRotation(FRotator(0, Offset.Rotation().Yaw, 0));

@@ -150,6 +150,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="AshenRift|Editor")
     static bool ClearInheritedMapLighting(UObject* WorldContext);
 
+    UFUNCTION(BlueprintCallable, Category="AshenRift|Editor")
+    static AActor* FitDoorLeafCollision(AActor* Leaf, AActor* Existing);
+
     /**
      * Creates a normal Actor Blueprint (parent = AActor) with SCS StaticMesh components
      * for the given layout kind: 0=Pillars, 1=Barricade, 2=Cross.

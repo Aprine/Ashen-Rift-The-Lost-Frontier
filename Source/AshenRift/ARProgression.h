@@ -61,6 +61,7 @@ class ASHENRIFT_API AARBoss : public AAREnemy
 public:
     AARBoss();
     virtual void Tick(float DeltaSeconds) override;
+    virtual float TakeDamage(float Amount, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer) override;
     UPROPERTY(BlueprintReadOnly) bool bCasting = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat") float SlamDamage = 25.f;
     UPROPERTY(VisibleAnywhere) UARWardenTelegraph* Telegraph;
@@ -78,6 +79,7 @@ private:
     FARWardenFootprint Footprint;
     EARWardenAttack Attack = EARWardenAttack::None;
     TWeakObjectPtr<AARBlastZone> Blast;
+    TWeakObjectPtr<AARPlayerCharacter> ProvokedPlayer;
     float WindupStartedAt = 0.f;
     float ImpactAt = 0.f;
     float NextCastAt = 0.f;
