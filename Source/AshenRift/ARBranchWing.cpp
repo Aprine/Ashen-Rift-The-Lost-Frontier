@@ -32,13 +32,14 @@ namespace
         return Component;
     }
 
-    void Block(AActor* Room, USceneComponent* Root, const FVector& At, const FVector& Extent, float Yaw = 0)
+    UBoxComponent* Block(AActor* Room, USceneComponent* Root, const FVector& At, const FVector& Extent, float Yaw = 0)
     {
         auto* Shape = AttachInstance<UBoxComponent>(Room, Root);
         Shape->SetBoxExtent(Extent);
         Shape->SetRelativeLocationAndRotation(At, FRotator(0, Yaw, 0));
         Shape->SetCollisionProfileName(TEXT("BlockAll"));
         Shape->RegisterComponent();
+        return Shape;
     }
 }
 
@@ -179,34 +180,41 @@ AARExpeditionBranchWing::AARExpeditionBranchWing()
     TraderMaterial = Gold.Object;
     RoomStyles.SetNum(Id(EARBranchRoom::Count));
     const auto AddProp = [](FARBranchRoomStyle& Style, UStaticMesh* Mesh, FVector Location,
-        FVector Extent = FVector::ZeroVector, float Yaw = 0.f)
+        FVector Extent = FVector::ZeroVector, float Yaw = 0.f) -> FARBranchProp&
     {
         auto& Detail = Style.Props.AddDefaulted_GetRef();
         Detail.Mesh = Mesh;
         Detail.Location = Location;
         Detail.CollisionExtent = Extent;
         Detail.Yaw = Yaw;
+        return Detail;
     };
-    const auto Prop = [&](EARBranchRoom Room, UStaticMesh* Mesh, float X, float Y, FVector Extent = FVector::ZeroVector)
+    const auto Prop = [&](EARBranchRoom Room, UStaticMesh* Mesh, float X, float Y, FVector Extent)
     {
         AddProp(RoomStyles[Id(Room)], Mesh, FVector(X, Y, 0), Extent);
     };
-    Prop(EARBranchRoom::Entry, Boxes.Object, -720, -680);
+    const auto Furniture = [&](FARBranchRoomStyle& Style, UStaticMesh* Mesh, FVector Location, float Yaw = 0.f) -> FARBranchProp&
+    {
+        auto& Detail = AddProp(Style, Mesh, Location, FVector::ZeroVector, Yaw);
+        Detail.bBlockUsingMeshBounds = true;
+        return Detail;
+    };
+    Furniture(RoomStyles[Id(EARBranchRoom::Entry)], Boxes.Object, FVector(-720, -680, 0));
     Prop(EARBranchRoom::Guard, Rubble.Object, -430, 465, FVector(105, 100, 48));
     Prop(EARBranchRoom::Guard, Pillar.Object, 500, -370, FVector(76, 76, 175));
     Prop(EARBranchRoom::Junction, Pillar.Object, -580, -550, FVector(76, 76, 175));
     Prop(EARBranchRoom::Junction, Pillar.Object, 580, 550, FVector(76, 76, 175));
-    Prop(EARBranchRoom::Supplies, Counter.Object, 470, -385);
-    Prop(EARBranchRoom::Supplies, Keg.Object, 690, -690);
+    Furniture(RoomStyles[Id(EARBranchRoom::Supplies)], Counter.Object, FVector(470, -385, 0)).bTraderCounter = true;
+    Furniture(RoomStyles[Id(EARBranchRoom::Supplies)], Keg.Object, FVector(690, -690, 0));
     Prop(EARBranchRoom::Elite, Pillar.Object, -500, 465, FVector(76, 76, 175));
     Prop(EARBranchRoom::Elite, Rubble.Object, 545, -450, FVector(105, 100, 48));
-    Prop(EARBranchRoom::Exit, Chest.Object, 635, 590);
-    Prop(EARBranchRoom::Cache, Keg.Object, -700, 630);
-    Prop(EARBranchRoom::Cache, Boxes.Object, 595, -620);
+    Furniture(RoomStyles[Id(EARBranchRoom::Exit)], Chest.Object, FVector(635, 590, 0));
+    Furniture(RoomStyles[Id(EARBranchRoom::Cache)], Keg.Object, FVector(-700, 630, 0));
+    Furniture(RoomStyles[Id(EARBranchRoom::Cache)], Boxes.Object, FVector(595, -620, 0));
     Prop(EARBranchRoom::Boss, Pillar.Object, -720, 690, FVector(90, 85, 180));
     Prop(EARBranchRoom::Boss, Pillar.Object, 720, -690, FVector(90, 85, 180));
     Prop(EARBranchRoom::DeepExit, Pillar.Object, -630, 650, FVector(76, 76, 175));
-    Prop(EARBranchRoom::DeepExit, Chest.Object, 680, -610);
+    Furniture(RoomStyles[Id(EARBranchRoom::DeepExit)], Chest.Object, FVector(680, -610, 0));
     RoomStyles[Id(EARBranchRoom::Entry)].Light = FColor(148, 191, 225);
     RoomStyles[Id(EARBranchRoom::Elite)].Light = FColor(245, 132, 105);
     RoomStyles[Id(EARBranchRoom::Exit)].Light = FColor(107, 186, 238);
@@ -224,14 +232,14 @@ AARExpeditionBranchWing::AARExpeditionBranchWing()
     AddProp(BarricadeHallStyle, Barricade.Object, FVector(-340, 400, 0), FVector(175, 42, 95));
     AddProp(BarricadeHallStyle, Barricade.Object, FVector(420, -340, 0), FVector(175, 42, 95), 90.f);
     AddProp(BarricadeHallStyle, Rubble.Object, FVector(115, -620, 0), FVector(105, 100, 48));
-    AddProp(BarricadeHallStyle, Boxes.Object, FVector(645, 510, 0));
+    Furniture(BarricadeHallStyle, Boxes.Object, FVector(645, 510, 0));
 
     auto& InfirmaryStyle = RoomStyles[Id(EARBranchRoom::SideRoom)];
     InfirmaryStyle.Light = FColor(160, 227, 198);
-    AddProp(InfirmaryStyle, Bed.Object, FVector(-565, -460, 0));
-    AddProp(InfirmaryStyle, Bed.Object, FVector(-565, 490, 0));
-    AddProp(InfirmaryStyle, Shelves.Object, FVector(615, -650, 0), FVector::ZeroVector, 90.f);
-    AddProp(InfirmaryStyle, Keg.Object, FVector(585, 620, 0));
+    Furniture(InfirmaryStyle, Bed.Object, FVector(-565, -460, 0));
+    Furniture(InfirmaryStyle, Bed.Object, FVector(-565, 490, 0));
+    Furniture(InfirmaryStyle, Shelves.Object, FVector(615, -650, 0), 90.f);
+    Furniture(InfirmaryStyle, Keg.Object, FVector(585, 620, 0));
 
     ReliquaryStyle.Light = FColor(195, 151, 242);
     AddProp(ReliquaryStyle, Pillar.Object, FVector(-515, -520, 0), FVector(76, 76, 175));
@@ -354,7 +362,7 @@ bool AARExpeditionBranchWing::WasSideRewardClaimed() const
     return IsValid(SideChest) && SideChest->IsClaimed();
 }
 
-AActor* AARExpeditionBranchWing::BuildRoom(int32 Room)
+AActor* AARExpeditionBranchWing::BuildRoom(int32 Room, UBoxComponent*& CounterCollision)
 {
     auto* Shell = GetWorld()->SpawnActor<AActor>(AActor::StaticClass());
     if (!Shell) return nullptr;
@@ -416,8 +424,17 @@ AActor* AARExpeditionBranchWing::BuildRoom(int32 Room)
         if (!Detail.Mesh) continue;
         auto* Prop = MeshBatch(Detail.Mesh);
         Prop->AddInstance(FTransform(FRotator(0, Detail.Yaw, 90), Detail.Location));
+        UBoxComponent* Collision = nullptr;
         if (Detail.CollisionExtent.GetMin() > 0)
-            Block(Shell, Root, Detail.Location + FVector(0, 0, Detail.CollisionExtent.Z), Detail.CollisionExtent, Detail.Yaw);
+            Collision = Block(Shell, Root, Detail.Location + FVector(0, 0, Detail.CollisionExtent.Z), Detail.CollisionExtent, Detail.Yaw);
+        else if (Detail.bBlockUsingMeshBounds)
+        {
+            // Roll the imported mesh upright, then rotate its collision box with the furniture.
+            const FBox Bounds = Detail.Mesh->GetBoundingBox().TransformBy(FTransform(FRotator(0, 0, 90)));
+            const FVector Offset = FRotator(0, Detail.Yaw, 0).RotateVector(Bounds.GetCenter());
+            Collision = Block(Shell, Root, Detail.Location + Offset, Bounds.GetExtent(), Detail.Yaw);
+        }
+        if (Room == Id(EARBranchRoom::Supplies) && Detail.bTraderCounter) CounterCollision = Collision;
     }
     for (float X : {-485.f, 485.f})
     {
@@ -445,9 +462,10 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
     if (!Mode || !State || State->Phase != (bStandalone ? EARRunPhase::Hub : EARRunPhase::InDungeon)) return false;
 
     TArray<AActor*> Pending;
+    UBoxComponent* CounterCollision = nullptr;
     for (int32 Room = 0; Room < Layout.Cells.Num(); ++Room)
     {
-        if (AActor* Shell = BuildRoom(Room)) Pending.Add(Shell);
+        if (AActor* Shell = BuildRoom(Room, CounterCollision)) Pending.Add(Shell);
     }
     if (!bStandalone)
     {
@@ -536,6 +554,7 @@ bool AARExpeditionBranchWing::Build(AARPlayerCharacter* Player, int32 Tier)
     Shop->SetActorScale3D(FVector(.42, .42, .22));
     Shop->Mesh->SetMaterial(0, TraderMaterial);
     Shop->Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Shop->SetCounterCollision(CounterCollision);
     Exit->Mesh->SetMaterial(0, PortalMaterial);
     Cache->Configure(CacheGuard, bCacheRunes);
     RoomEnemies.SetNum(Layout.Cells.Num());

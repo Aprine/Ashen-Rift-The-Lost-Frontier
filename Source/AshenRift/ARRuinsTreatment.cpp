@@ -4,6 +4,7 @@
 #include "ARHealthComponent.h"
 #include "ARPrototype.h"
 #include "ARRunGameInstance.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -22,6 +23,18 @@ AARRuinsTreatment::AARRuinsTreatment()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(TEXT(
         "/Game/Environments/KayKitDungeon/Meshes/Props/SM_table_medium_tablecloth_decorated_B.SM_table_medium_tablecloth_decorated_B"));
     Table->SetStaticMesh(Mesh.Object);
+
+    auto* TableCollision = CreateDefaultSubobject<UBoxComponent>(TEXT("MedicineTableCollision"));
+    TableCollision->SetupAttachment(RootComponent);
+    TableCollision->SetGenerateOverlapEvents(false);
+    if (const auto* TableMesh = Table->GetStaticMesh())
+    {
+        const FBox Bounds = TableMesh->GetBoundingBox().TransformBy(Table->GetRelativeTransform());
+        TableCollision->SetRelativeLocation(Bounds.GetCenter());
+        TableCollision->SetBoxExtent(Bounds.GetExtent());
+        TableCollision->SetCollisionProfileName(TEXT("BlockAll"));
+    }
+    else TableCollision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
     Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("SuppliesLight"));
     Glow->SetupAttachment(RootComponent);

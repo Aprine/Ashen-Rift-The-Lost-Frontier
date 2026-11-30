@@ -3,11 +3,16 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
@@ -79,6 +84,7 @@ namespace
                     !Wing->RuinsAltar() && !Wing->WasSideRewardClaimed())) return true;
                 Treatment = Wing->RuinsTreatment();
                 for (TActorIterator<AAREnemy> It(World); It; ++It) It->SetActorTickEnabled(false);
+                if (!CheckFurniture(*World, *Player, *PC)) return true;
                 Position = Treatment->GetActorLocation() + FVector(-145, 0, 105);
                 Player->ToggleBranchMap();
                 if (!Test.TestTrue(TEXT("Map announces the price and healing cap"),
@@ -198,6 +204,56 @@ namespace
         }
 
     private:
+        bool CheckFurniture(UWorld& World, AARPlayerCharacter& Player, APlayerController& PC)
+        {
+            const auto* Table = Treatment->FindComponentByClass<UStaticMeshComponent>();
+            if (!Test.TestTrue(TEXT("The infirmary has a medicine-table mesh"), Table && Table->GetStaticMesh()))
+                return false;
+            const FBox Bounds = Table->GetStaticMesh()->GetBoundingBox().TransformBy(Table->GetComponentTransform());
+            const FVector Center = Treatment->GetActorLocation() + Stand;
+            const FVector Approach(Bounds.Max.X + 150.f, Center.Y, Center.Z);
+            Place(Player, PC, Approach);
+            FHitResult Hit;
+            Player.GetCharacterMovement()->SafeMoveUpdatedComponent(Center - Approach, Player.GetActorQuat(), true, Hit);
+            if (!Test.TestTrue(TEXT("Moving through the desk stops the player at a usable treatment distance"),
+                Hit.bBlockingHit && Hit.GetActor() == Treatment.Get() &&
+                Player.GetActorLocation().X > Bounds.Max.X && Treatment->IsNearby(&Player))) return false;
+
+            Place(Player, PC, Approach);
+            PC.SetControlRotation(FRotator::ZeroRotator);
+            Player.CameraBoom->TickComponent(0.f, LEVELTICK_All, &Player.CameraBoom->PrimaryComponentTick);
+            if (!Test.TestTrue(TEXT("The live shoulder camera retracts in front of the medicine table"),
+                Player.CameraBoom->IsCollisionFixApplied() && Player.FollowCamera->GetComponentLocation().X > Bounds.Max.X))
+                return false;
+
+            const FVector RoomCenter = Wing->Center(SideRoom);
+            int32 Checked = 0;
+            for (TActorIterator<AActor> It(&World); It; ++It)
+            {
+                if (!It->ActorHasTag(TEXT("BranchModule")) || !It->GetActorLocation().Equals(RoomCenter)) continue;
+                TInlineComponentArray<UInstancedStaticMeshComponent*> Meshes(*It);
+                for (auto* Visual : Meshes)
+                {
+                    const auto* Mesh = Visual->GetStaticMesh();
+                    if (!Mesh) continue;
+                    const FName Name = Mesh->GetFName();
+                    if (Name != TEXT("SM_bed_decorated") && Name != TEXT("SM_shelf_large") && Name != TEXT("SM_keg_decorated"))
+                        continue;
+                    FTransform Transform;
+                    if (!Visual->GetInstanceTransform(0, Transform, true)) continue;
+                    const FBox VisualBounds = Mesh->GetBoundingBox().TransformBy(Transform);
+                    const FVector At(VisualBounds.GetCenter().X, VisualBounds.GetCenter().Y, VisualBounds.Max.Z);
+                    const bool bCameraBlocked = World.LineTraceSingleByChannel(Hit, At + FVector(0, 0, 30),
+                        At - FVector(0, 0, 10), ECC_Camera, FCollisionQueryParams(SCENE_QUERY_STAT(InfirmaryFurniture), false, &Player));
+                    if (!Test.TestTrue(*FString::Printf(TEXT("%s stops the camera and player"), *Name.ToString()),
+                        bCameraBlocked && Hit.GetActor() == *It && Cast<UBoxComponent>(Hit.GetComponent()) &&
+                        Hit.GetComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block)) return false;
+                    ++Checked;
+                }
+            }
+            return Test.TestEqual(TEXT("Both beds, the shelf and the keg have checked colliders"), Checked, 4);
+        }
+
         static void Place(AARPlayerCharacter& Player, APlayerController& PC, FVector Location)
         {
             Player.GetCharacterMovement()->StopMovementImmediately();

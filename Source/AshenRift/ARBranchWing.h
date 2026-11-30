@@ -5,6 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "ARBranchWing.generated.h"
 
+class UBoxComponent;
 class AARExpeditionPassage;
 class AAREnemy;
 class AARPlayerCharacter;
@@ -40,6 +41,8 @@ struct FARBranchProp
     UPROPERTY(EditAnywhere, Category="Room") FVector Location = FVector::ZeroVector;
     UPROPERTY(EditAnywhere, Category="Room") float Yaw = 0;
     UPROPERTY(EditAnywhere, Category="Room") FVector CollisionExtent = FVector::ZeroVector;
+    UPROPERTY(EditAnywhere, Category="Room") bool bBlockUsingMeshBounds = false;
+    UPROPERTY(EditAnywhere, Category="Room") bool bTraderCounter = false;
 };
 
 USTRUCT()
@@ -135,5 +138,5 @@ private:
     bool bPrepared = false;
     bool bBuilt = false;
 
-    AActor* BuildRoom(int32 Room);
+    AActor* BuildRoom(int32 Room, UBoxComponent*& CounterCollision);
 };

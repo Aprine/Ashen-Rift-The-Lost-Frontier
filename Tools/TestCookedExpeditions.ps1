@@ -13,7 +13,7 @@ if (!(Test-Path -LiteralPath $game -PathType Leaf) -or !(Test-Path -LiteralPath 
 
 $runId = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N').Substring(0, 8)
 $runRoot = Join-Path $projectRoot "Saved/CookedExpeditionTests/$runId"
-foreach ($suite in 'Expeditions', 'RouteExpeditions', 'FirstRuinsGuide') {
+foreach ($suite in 'Expeditions', 'RouteExpeditions', 'FirstRuinsGuide', 'RuinsTreatment', 'BranchWing') {
     $run = Join-Path $runRoot $suite
     New-Item -ItemType Directory -Path $run | Out-Null
     $log = Join-Path $run 'Game.log'

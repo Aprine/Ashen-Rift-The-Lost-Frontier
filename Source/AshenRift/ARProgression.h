@@ -96,6 +96,8 @@ public:
     UFUNCTION(BlueprintPure) bool CanTrade(AARPlayerCharacter* Player) const;
     UFUNCTION(BlueprintCallable) bool Purchase(AARPlayerCharacter* Player, int32 Offer);
     void ResetStock();
+    void SetCounterCollision(UPrimitiveComponent* Collision);
 private:
+    TWeakObjectPtr<UPrimitiveComponent> CounterCollision;
     bool bProcessing = false;
 };

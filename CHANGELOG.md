@@ -20,6 +20,19 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.41 — 2026-11-30
+
+### Fixed
+
+- The infirmary medicine table, beds, shelf and keg now block players and retract the camera on contact. Treatment remains available from the side of the table.
+- Full-size furniture in generated rooms uses collision boxes aligned to the meshes and their rotations.
+- The generated trader can be reached across its counter. The counter continues to block movement and the camera.
+
+### Validation
+
+- UE4.27.2 Editor, Game and Blueprint builds passed. Five editor integration tests and five tests against the staged Windows executable passed.
+- The infirmary test verified that swept character movement stops at the medicine table, the live camera retracts at the table, nearby furniture blocks both collision channels, and both classes can purchase treatment. An off-screen frame verified the normal interaction view.
+
 ## 0.40 — 2026-11-30
 
 ### Fixed

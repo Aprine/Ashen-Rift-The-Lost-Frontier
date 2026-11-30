@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.40 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.41 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -111,6 +111,8 @@ In Random Ruins, take the blue portal to extract in three seconds. For a higher 
 Check **M** before taking a detour. The map shows your current runes and whether treatment can help at your current health and gold. The abandoned infirmary off the shop has two unguarded potions and a separate treatment station. Pay 12 run gold to restore up to 40 missing health once per run. The reliquary off the storeroom has two runes guarded by a Hexer. Press **E** at the chest. The map shows the reward and whether it is guarded, available or claimed. After collecting the reliquary chest, the optional Ember Altar warns for two seconds before releasing a pulse. Survive the pulse while inside the marked circle to earn one to three extra runes. A well-timed dodge can avoid the damage.
 
 The town preparation panel shows separate difficulty previews for Random Expedition and Random Ruins. Check the Ruins preview for enemy health, damage, gold and the gold portal bonus at the selected tier.
+
+In the infirmary, stand beside the medicine table and press **E** when its treatment prompt appears. The table, beds, shelf and keg block movement and the camera.
 
 In Dungeon 3, find the **route board**, press **E**, then press **4** to preview the modular branch. Select a room, follow the HUD to the green passage and press **E** to enter. Press **M** inside to reopen the map. Press **R** at settlement to return to town.
 

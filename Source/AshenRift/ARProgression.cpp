@@ -483,6 +483,7 @@ bool AARShop::CanTrade(AARPlayerCharacter* Player) const
     if (!Player || !Player->CanPlay() || !State || State->Phase != EARRunPhase::InDungeon || FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) > 280) return false;
     FHitResult Hit;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ARShopSight), false, this);
+    if (const auto* Counter = CounterCollision.Get()) Query.AddIgnoredComponent(Counter);
     return !GetWorld()->LineTraceSingleByChannel(Hit, GetActorLocation() + FVector(0, 0, 120), Player->GetActorLocation(), ECC_Visibility, Query) || Hit.GetActor() == Player;
 }
 bool AARShop::Purchase(AARPlayerCharacter* Player, int32 Offer)
@@ -497,3 +498,4 @@ bool AARShop::Purchase(AARPlayerCharacter* Player, int32 Offer)
     return bSuccess;
 }
 void AARShop::ResetStock() { PotionsSold = UpgradesSold = 0; }
+void AARShop::SetCounterCollision(UPrimitiveComponent* Collision) { CounterCollision = Collision; }
