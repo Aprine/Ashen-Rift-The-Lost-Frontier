@@ -19,6 +19,7 @@ class UARGameWidget;
 class UARCombatFeedbackComponent;
 class AARExpeditionSite;
 class UAnimSequence;
+struct FARDungeonDescent;
 enum class EARCombatAction : uint8;
 
 UCLASS()
@@ -62,6 +63,8 @@ public:
     UFUNCTION(BlueprintCallable) void UseSkill();
     UFUNCTION(BlueprintCallable) void ResetCombatForRun();
     float SkillRemaining() const;
+    FARDungeonDescent CaptureDungeonDescent(FName Destination) const;
+    void RestoreDungeonDescent(const FARDungeonDescent& Descent);
     float ExtractionRemaining() const;
     bool CanPlay() const;
     void ShowNotice(const FString& Text);
@@ -211,6 +214,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bUseNavigation = false;
     UFUNCTION(BlueprintCallable) bool StartDungeon(AARPlayerCharacter* Player);
     bool DepartTown(AARPlayerCharacter* Player, int32 Destination);
+    bool DescendDungeon(AARPlayerCharacter* Player, int32 DungeonNumber);
     static constexpr int32 RandomRuinsDeparture = -2;
     AAREnemy* SpawnRouteElite(AARPlayerCharacter* Player, FVector Position, FName RewardItem);
     AAREnemy* SpawnExpeditionEnemy(TSubclassOf<AAREnemy> Class, FVector Position, FVector Facing, FName Drop, int32 Tier);
@@ -222,7 +226,7 @@ public:
 private:
     UPROPERTY() AARExpeditionSite* ExpeditionSite = nullptr;
     void BeginAuthoredDungeon();
-    bool EnterDungeon(AARPlayerCharacter* Player, int32 Seed, int32 Tier = 0);
+    bool EnterDungeon(AARPlayerCharacter* Player, int32 Seed, int32 Tier = 0, const FARDungeonDescent* Descent = nullptr);
 };
 
 UCLASS()

@@ -7,6 +7,7 @@
 #include "../ARPrototype.h"
 #include "../ARProgression.h"
 #include "../ARGameWidget.h"
+#include "../AREquipmentComponent.h"
 #include "../ARExpeditionSite.h"
 #include "../ARHealthComponent.h"
 #include "../ARInventoryComponent.h"
@@ -37,6 +38,8 @@ class FARExpeditionCommand : public IAutomationLatentCommand
     double Deadline = FPlatformTime::Seconds() + 75;
     FString CaptureName;
     int32 CaptureFrames = 0;
+    int32 DescentSeed = 0;
+    float DescentHealth = 0.f;
     TWeakObjectPtr<ACameraActor> ShopPreviewCamera;
 
     void Capture(const TCHAR* Name, const TCHAR* Flag = TEXT("ARCapture"))
@@ -332,8 +335,93 @@ public:
             Stage = 11;
             return false;
         case 11:
+        {
             if (!Mode->IsExpeditionTown()) return false;
             Test.TestTrue(TEXT("Third expedition returns to the normal town start"), Player->IsAtCamp() && State->Phase == EARRunPhase::Hub);
+            if (!Test.TestTrue(TEXT("Starts the stairway run from town"),
+                State->AdjustLoadout(TEXT("OakStaff"), 1, Player) && Mode->DepartTown(Player, 0))) return true;
+            Stage = 12;
+            return false;
+        }
+        case 12:
+        case 13:
+        case 14:
+        {
+            const int32 Dungeon = Stage - 11;
+            if (!World->GetMapName().EndsWith(FString::Printf(TEXT("Map_Dungeon%d"), Dungeon)) ||
+                State->Phase != EARRunPhase::InDungeon || World->GetTimeSeconds() < 1.25f) return false;
+            if (Dungeon == 1)
+            {
+                if (!Test.TestTrue(TEXT("Initial descent gear and gold are available"),
+                    Player->Inventory->TryAdd(TEXT("LeatherArmor"), 1) &&
+                    Player->Equipment->ToggleEquip(TEXT("LeatherArmor")) &&
+                    Player->Inventory->TryAdd(TEXT("Potion"), 2) && State->AddCurrency(38, 4) && State->BuyPower(Player))) return true;
+                Player->Health->ReceiveDamage(17.f);
+                Player->Mana = 40.f;
+                DescentHealth = Player->Health->CurrentHealth;
+                DescentSeed = State->Seed;
+            }
+            else
+            {
+                bool bPreserved = Test.TestFalse(TEXT("The destination consumes the pending transfer"), State->PendingDungeonDescent.IsSet());
+                bPreserved &= Test.TestEqual(TEXT("Descent keeps the same run seed"), State->Seed, DescentSeed);
+                bPreserved &= Test.TestEqual(TEXT("Carried gold"), State->RunGold, 23);
+                bPreserved &= Test.TestEqual(TEXT("Carried runes"), State->RunRunes, 4);
+                bPreserved &= Test.TestEqual(TEXT("Run spending"), State->GoldSpent, 15);
+                bPreserved &= Test.TestEqual(TEXT("Bank balance before extraction"), State->Profile->BankGold, 50);
+                bPreserved &= Test.TestEqual(TEXT("No second stash debit"), State->Profile->Stash.FindRef(TEXT("OakStaff")), 0);
+                bPreserved &= Test.TestTrue(TEXT("Class remains Mage"), Player->SelectedClass == EARPlayerClass::Mage);
+                bPreserved &= Test.TestEqual(TEXT("Carried health"), Player->Health->CurrentHealth, DescentHealth);
+                bPreserved &= Test.TestTrue(TEXT("Mana is not filled on arrival"), Player->Mana < 100.f);
+                bPreserved &= Test.TestEqual(TEXT("Purchased upgrade"), Player->RunPowerBonus, 5);
+                bPreserved &= Test.TestEqual(TEXT("Equipped staff"), Player->Equipment->Weapon, FName(TEXT("OakStaff")));
+                bPreserved &= Test.TestEqual(TEXT("Equipped armor"), Player->Equipment->Armor, FName(TEXT("LeatherArmor")));
+                // Dungeon 2's authored starting supplies are within pickup range of its entry.
+                bPreserved &= Test.TestEqual(TEXT("Carried potions and Dungeon 2 supplies"), Player->Inventory->Count(TEXT("Potion")), 4);
+                if (!bPreserved) return true;
+            }
+
+            AARExpeditionPassage* Stairs = nullptr;
+            for (TActorIterator<AARExpeditionPassage> It(World); It; ++It)
+                if (It->ActorHasTag(TEXT("DungeonStairEntrance"))) Stairs = *It;
+            if (!Test.TestNotNull(TEXT("The dungeon has a staircase passage"), Stairs)) return true;
+            const FVector Landing = Stairs->GetActorLocation() + FVector(0, 0, 89);
+            auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, Player->GetActorLocation(), Landing, Player);
+            if (!Test.TestTrue(*FString::Printf(TEXT("Dungeon %d entry can reach the staircase landing"), Dungeon),
+                Path && Path->IsValid() && !Path->IsPartial())) return true;
+            if (!Test.TestFalse(TEXT("A player at the level spawn cannot use the distant staircase"), Stairs->CanUse(Player))) return true;
+            Player->SetActorLocation(Landing);
+            if (!Test.TestTrue(TEXT("The passage is usable on its landing"), Stairs->CanUse(Player))) return true;
+            Player->Interact();
+            if (Dungeon < 3)
+            {
+                if (!Test.TestTrue(TEXT("E requests the next map exactly once"), State->PendingDungeonDescent.IsSet() &&
+                    !Stairs->CanUse(Player))) return true;
+            }
+            else
+            {
+                auto* Return = Stairs->Destination;
+                if (!Test.TestNotNull(TEXT("The last staircase leads to the Warden arena"), Return)) return true;
+                const FVector Arrival = Return->GetActorTransform().TransformPositionNoScale(Return->ArrivalOffset);
+                if (!Test.TestTrue(TEXT("E puts the same pawn at the boss entry with its loot"),
+                    FVector::DistSquared(Player->GetActorLocation(), Arrival) < FMath::Square(65.f) && State->RunGold == 23)) return true;
+                Player->SetActorLocation(Return->GetActorLocation() + FVector(0, 0, 89));
+                Player->Interact();
+                for (TActorIterator<AARPortal> It(World); It; ++It)
+                    if (It->GetLevel() == World->PersistentLevel) { Portal = *It; break; }
+                if (!Test.TestNotNull(TEXT("The final floor retains its extraction portal"), Portal)) return true;
+                Mode->ClearRunActors();
+                Player->SetActorLocation(Portal->GetActorLocation() + FVector(0, 0, 100));
+                Player->Interact();
+                if (!Test.TestTrue(TEXT("Stairway loot can be extracted on the final floor"), State->Phase == EARRunPhase::Extracting)) return true;
+            }
+            ++Stage;
+            return false;
+        }
+        case 15:
+            if (State->Phase != EARRunPhase::Result) return false;
+            Test.TestTrue(TEXT("Final extraction banks the carried loot exactly once"),
+                State->Summary.bSuccess && State->Profile->BankGold == 73 && State->Profile->Stash.FindRef(TEXT("OakStaff")) == 1);
             UGameplayStatics::DeleteGameInSlot(State->GetProfileSlot(), 0);
             return true;
         }

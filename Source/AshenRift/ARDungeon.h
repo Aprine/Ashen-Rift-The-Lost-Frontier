@@ -148,6 +148,9 @@ public:
     static bool ResizeNavigationBounds(AActor* Actor, FVector Center, FVector Extent);
 
     UFUNCTION(BlueprintCallable, Category="AshenRift|Editor")
+    static AActor* CreateExpeditionPassage(UObject* WorldContext, FVector Location);
+
+    UFUNCTION(BlueprintCallable, Category="AshenRift|Editor")
     static bool ClearInheritedMapLighting(UObject* WorldContext);
 
     /**

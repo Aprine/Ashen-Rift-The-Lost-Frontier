@@ -25,6 +25,21 @@ struct FARSaveSlotInfo
     int32 HighestTier = 1;
 };
 
+struct FARDungeonDescent
+{
+    FName Destination;
+    TMap<FName, int32> Items;
+    FName Weapon;
+    FName Armor;
+    FName Charm;
+    float Health = 0.f;
+    float Mana = 0.f;
+    float AttackCooldown = 0.f;
+    float SkillCooldown = 0.f;
+    float DodgeCooldown = 0.f;
+    int32 PowerBonus = 0;
+};
+
 UCLASS()
 class ASHENRIFT_API UARRunGameInstance : public UGameInstance
 {
@@ -36,6 +51,7 @@ public:
     FName PendingExpedition;
     int32 PendingExpeditionSeed = 0;
     int32 PendingExpeditionTier = 0;
+    TOptional<FARDungeonDescent> PendingDungeonDescent;
     bool bHasDepartedTown = false;
     UPROPERTY(BlueprintReadOnly, Category="Run") EARRunPhase Phase = EARRunPhase::Hub;
     UPROPERTY(BlueprintReadOnly, Category="Run") int32 RunGold = 0;

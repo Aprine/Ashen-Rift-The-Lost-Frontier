@@ -52,6 +52,8 @@ public:
     UPROPERTY(EditInstanceOnly, Category="Passage") AARExpeditionPassage* Destination = nullptr;
     UPROPERTY(EditInstanceOnly, Category="Passage") AARExpeditionBranchWing* BranchWing = nullptr;
     UPROPERTY(EditInstanceOnly, Category="Passage") FText Prompt;
+    // One-based authored destination. Zero uses the ordinary local passage.
+    UPROPERTY(EditInstanceOnly, Category="Passage", meta=(ClampMin="0", ClampMax="3")) int32 NextDungeon = 0;
     UPROPERTY(EditAnywhere, Category="Passage", meta=(MakeEditWidget)) FVector ArrivalOffset = FVector(210, 0, 102);
 
     bool CanUse(const AARPlayerCharacter* Player) const;

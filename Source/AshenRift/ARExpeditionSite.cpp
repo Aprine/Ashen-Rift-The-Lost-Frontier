@@ -1,6 +1,8 @@
 #include "ARExpeditionSite.h"
 #include "ARBranchWing.h"
+#include "AREquipmentComponent.h"
 #include "ARHealthComponent.h"
+#include "ARInventoryComponent.h"
 #include "ARPrototype.h"
 #include "ARRunGameInstance.h"
 #include "Components/SceneComponent.h"
@@ -108,14 +110,25 @@ AARExpeditionPassage::AARExpeditionPassage()
 bool AARExpeditionPassage::CanUse(const AARPlayerCharacter* Player) const
 {
     if (!IsValid(Player) || Destination == this ||
-        (!IsValid(Destination) && (!IsValid(BranchWing) || !BranchWing->IsPrepared()))) return false;
+        (NextDungeon == 0 && !IsValid(Destination) && (!IsValid(BranchWing) || !BranchWing->IsPrepared()))) return false;
     const FVector Delta = Player->GetActorLocation() - GetActorLocation();
-    return Delta.SizeSquared2D() <= FMath::Square(175.f) && FMath::Abs(Delta.Z) < 180.f;
+    if (Delta.SizeSquared2D() > FMath::Square(175.f) || FMath::Abs(Delta.Z) >= 180.f) return false;
+    if (!ActorHasTag(TEXT("DungeonStairEntrance"))) return true;
+    const auto* State = GetWorld()->GetGameInstance<UARRunGameInstance>();
+    if (!State || State->Phase != EARRunPhase::InDungeon || State->PendingDungeonDescent.IsSet()) return false;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(DungeonStairEntrance), false, Player);
+    return !GetWorld()->LineTraceTestByChannel(GetActorLocation() + FVector(0, 0, 100), Player->GetActorLocation(),
+        ECC_Visibility, Query);
 }
 
 bool AARExpeditionPassage::Use(AARPlayerCharacter* Player)
 {
     if (!CanUse(Player)) return false;
+    if (NextDungeon != 0)
+    {
+        auto* Mode = GetWorld()->GetAuthGameMode<AARPrototypeGameMode>();
+        return Mode && Mode->DescendDungeon(Player, NextDungeon);
+    }
     if (!IsValid(Destination))
     {
         const auto* State = GetWorld()->GetGameInstance<UARRunGameInstance>();
@@ -219,7 +232,11 @@ void AARPrototypeGameMode::StartPlay()
 
     auto* State = GetGameInstance<UARRunGameInstance>();
     if (!State) return;
-    if (IsExpeditionTown()) State->PendingExpedition = NAME_None;
+    if (IsExpeditionTown())
+    {
+        State->PendingExpedition = NAME_None;
+        State->PendingDungeonDescent.Reset();
+    }
     else GetWorldTimerManager().SetTimerForNextTick(this, &AARPrototypeGameMode::BeginAuthoredDungeon);
 }
 
@@ -270,23 +287,77 @@ bool AARPrototypeGameMode::DepartTown(AARPlayerCharacter* Player, int32 Destinat
     return true;
 }
 
+bool AARPrototypeGameMode::DescendDungeon(AARPlayerCharacter* Player, int32 DungeonNumber)
+{
+    auto* State = GetGameInstance<UARRunGameInstance>();
+    if (!State || State->Phase != EARRunPhase::InDungeon || State->PendingDungeonDescent.IsSet() ||
+        !IsValid(Player) || !Player->CanPlay() || DungeonNumber < 2 || DungeonNumber > UE_ARRAY_COUNT(DungeonMaps) ||
+        !GetWorld()->GetMapName().EndsWith(FPackageName::GetShortName(DungeonMaps[DungeonNumber - 2]))) return false;
+
+    const TCHAR* Map = DungeonMaps[DungeonNumber - 1];
+    if (!FPackageName::DoesPackageExist(Map)) return false;
+
+    State->TravelClass = Player->SelectedClass;
+    State->PendingDungeonDescent = Player->CaptureDungeonDescent(FName(Map));
+    UGameplayStatics::OpenLevel(this, FName(Map));
+    return true;
+}
+
+FARDungeonDescent AARPlayerCharacter::CaptureDungeonDescent(FName Destination) const
+{
+    FARDungeonDescent Descent;
+    Descent.Destination = Destination;
+    Descent.Items = Inventory->Items;
+    Descent.Weapon = Equipment->Weapon;
+    Descent.Armor = Equipment->Armor;
+    Descent.Charm = Equipment->Charm;
+    Descent.Health = Health->CurrentHealth;
+    Descent.Mana = Mana;
+    Descent.PowerBonus = RunPowerBonus;
+    Descent.AttackCooldown = FMath::Max(0.f, NextAttackTime - GetWorld()->GetTimeSeconds());
+    Descent.SkillCooldown = SkillRemaining();
+    Descent.DodgeCooldown = DodgeCooldownRemaining();
+    return Descent;
+}
+
+void AARPlayerCharacter::RestoreDungeonDescent(const FARDungeonDescent& Descent)
+{
+    Inventory->Items = Descent.Items;
+    Equipment->Weapon = Descent.Weapon;
+    Equipment->Armor = Descent.Armor;
+    Equipment->Charm = Descent.Charm;
+    Health->CurrentHealth = Descent.Health;
+    Mana = Descent.Mana;
+    RunPowerBonus = Descent.PowerBonus;
+    const float Now = GetWorld()->GetTimeSeconds();
+    NextAttackTime = Now + Descent.AttackCooldown;
+    NextSkillTime = Now + Descent.SkillCooldown;
+    NextDodgeTime = Now + Descent.DodgeCooldown;
+    Inventory->OnChanged.Broadcast();
+}
+
 void AARPrototypeGameMode::BeginAuthoredDungeon()
 {
     auto* State = GetGameInstance<UARRunGameInstance>();
     auto* Player = Cast<AARPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
-    if (!State || State->Phase != EARRunPhase::Hub || !Player) return;
+    if (!State || !Player) return;
+    const bool bDescending = State->PendingDungeonDescent.IsSet() && State->Phase == EARRunPhase::InDungeon &&
+        GetWorld()->GetMapName().EndsWith(FPackageName::GetShortName(State->PendingDungeonDescent->Destination));
+    if (!bDescending && State->Phase != EARRunPhase::Hub) return;
 
     // The destination pawn exists before BeginRun attempts the stash debit.
     // A direct editor launch also starts a run at the authored PlayerStart.
     const bool bFromTown = !State->PendingExpedition.IsNone() &&
         GetWorld()->GetMapName().EndsWith(FPackageName::GetShortName(State->PendingExpedition));
-    const int32 Seed = bFromTown ? State->PendingExpeditionSeed : FMath::Rand();
-    const int32 Tier = bFromTown ? State->PendingExpeditionTier : 0;
+    const int32 Seed = bDescending ? State->Seed : bFromTown ? State->PendingExpeditionSeed : FMath::Rand();
+    const int32 Tier = bDescending ? State->ExpeditionTier : bFromTown ? State->PendingExpeditionTier : 0;
+    TOptional<FARDungeonDescent> Descent = MoveTemp(State->PendingDungeonDescent);
+    State->PendingDungeonDescent.Reset();
     State->PendingExpedition = NAME_None;
     if (GetWorld()->GetStreamingLevels().Num() > 0) GetWorld()->FlushLevelStreaming();
     if (!IsValid(ExpeditionSite->StandaloneWing))
         if (auto* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) Navigation->Build();
-    if (!EnterDungeon(Player, Seed, Tier))
+    if (!EnterDungeon(Player, Seed, Tier, bDescending ? &Descent.GetValue() : nullptr))
     {
         if (State->LastError.IsEmpty()) State->LastError = TEXT("Could not start the dungeon run");
         ReturnFromExpedition(Player);
@@ -299,6 +370,7 @@ bool AARPrototypeGameMode::ReturnFromExpedition(AARPlayerCharacter* Player)
     if (auto* State = GetGameInstance<UARRunGameInstance>())
     {
         State->PendingExpedition = NAME_None;
+        State->PendingDungeonDescent.Reset();
         State->bHasDepartedTown = true;
         State->TravelClass = Player->SelectedClass;
     }

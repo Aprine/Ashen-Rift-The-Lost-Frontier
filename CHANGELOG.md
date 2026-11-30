@@ -20,6 +20,21 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.46 — 2026-12-01
+
+### Added
+
+- Placed purple staircase passages on the authored dungeon landings. They take players from Dungeon 1 to Dungeon 2, from Dungeon 2 to Dungeon 3, and from Dungeon 3 to the Warden arena.
+- Floor travel carries the same expedition's loot, inventory, equipped items, health, mana, attack upgrades and cooldowns. Extraction remains the point where loot enters the stash.
+
+### Changed
+
+- Integrated the hand-edited door frames, furniture and lighting from the three authored dungeons, the shop and the Warden arena. Removed the placeholder cube that blocked the Dungeon 1 stair doorway.
+
+### Validation
+
+- The Windows Development build passed seven cooked expedition suites. The expedition suite follows all three staircase passages and checks navigation to each landing, carried resources, entry to the Warden arena and one-time banking at extraction.
+
 ## 0.45 — 2026-12-01
 
 ### Changed

@@ -814,12 +814,12 @@ AAREnemy* AARPrototypeGameMode::SpawnRouteElite(AARPlayerCharacter* Player, FVec
     return SpawnExpeditionEnemy(EliteEnemyClass, Position, Player->GetActorLocation(), RewardItem, State->ExpeditionTier);
 }
 
-bool AARPrototypeGameMode::EnterDungeon(AARPlayerCharacter* Player, int32 Seed, int32 Tier)
+bool AARPrototypeGameMode::EnterDungeon(AARPlayerCharacter* Player, int32 Seed, int32 Tier, const FARDungeonDescent* Descent)
 {
     auto* State = Run(this);
     AARDungeonDirector* Director = nullptr;
     for (TActorIterator<AARDungeonDirector> It(GetWorld()); It; ++It) { Director = *It; break; }
-    if (!Player || !State || !Player->IsAtCamp()) return false;
+    if (!Player || !State || (!Descent && !Player->IsAtCamp())) return false;
     auto* GeneratedWing = ExpeditionSite && IsValid(ExpeditionSite->StandaloneWing) ? ExpeditionSite->StandaloneWing : nullptr;
     if (GeneratedWing)
     {
@@ -828,16 +828,20 @@ bool AARPrototypeGameMode::EnterDungeon(AARPlayerCharacter* Player, int32 Seed, 
         GeneratedWing->Prepare(Seed, Player->SelectedClass);
         if (!GeneratedWing->Build(Player, Tier)) return false;
     }
-    if (!State->BeginExpedition(Seed, Player->Inventory, Tier, GeneratedWing != nullptr)) return false;
+    if (!Descent && !State->BeginExpedition(Seed, Player->Inventory, Tier, GeneratedWing != nullptr)) return false;
     if (!GeneratedWing) ClearRunActors();
     if (Director) Director->Generate(Seed);
     Player->ResetCombatForRun();
     Player->bCampOpen = Player->bInventoryVisible = false;
-    const FName Weapon = Player->SelectedClass == EARPlayerClass::Mage ? FName(TEXT("OakStaff")) : FName(TEXT("IronSword"));
-    for (FName Item : { Weapon, FName(TEXT("LeatherArmor")), FName(TEXT("RunicCharm")) })
-        if (Player->Inventory->Count(Item) > 0) Player->Equipment->ToggleEquip(Item);
-    // A prepared armor starts the run at full health; toggling armor during combat never heals.
-    Player->Health->ResetHealth();
+    if (Descent) Player->RestoreDungeonDescent(*Descent);
+    else
+    {
+        const FName Weapon = Player->SelectedClass == EARPlayerClass::Mage ? FName(TEXT("OakStaff")) : FName(TEXT("IronSword"));
+        for (FName Item : { Weapon, FName(TEXT("LeatherArmor")), FName(TEXT("RunicCharm")) })
+            if (Player->Inventory->Count(Item) > 0) Player->Equipment->ToggleEquip(Item);
+        // A prepared armor starts the run at full health.
+        Player->Health->ResetHealth();
+    }
     for (TActorIterator<AARShop> It(GetWorld()); It; ++It) It->ResetStock();
     Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     Player->GetCharacterMovement()->StopMovementImmediately();
@@ -899,7 +903,8 @@ bool AARPrototypeGameMode::EnterDungeon(AARPlayerCharacter* Player, int32 Seed, 
             GetWorld()->SpawnActor<AAREnemy>(EnemyClass, Position, FRotator(0, 180, 0));
         if (BossClass) GetWorld()->SpawnActor<AARBoss>(BossClass, FVector(7400, 0, 150), FRotator(0, 180, 0));
     }
-    Player->ShowNotice(TEXT("Dungeon started. Defeat enemies or reach the blue extraction portal."));
+    Player->ShowNotice(Descent ? TEXT("已进入下一层 · 本局战利品随身携带") :
+        TEXT("Dungeon started. Defeat enemies or reach the blue extraction portal."));
     return true;
 }
 

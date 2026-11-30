@@ -1,4 +1,5 @@
 #include "ARDungeon.h"
+#include "ARExpeditionSite.h"
 #include "ARPrototype.h"
 #include "ARProgression.h"
 #include "Kismet/GameplayStatics.h"
@@ -296,6 +297,16 @@ AActor* UARDungeonEditorLibrary::CreateNavigationBounds(UObject* WorldContext, F
 #else
     return nullptr;
 #endif
+}
+
+AActor* UARDungeonEditorLibrary::CreateExpeditionPassage(UObject* WorldContext, FVector Location)
+{
+#if WITH_EDITOR
+    auto* World = IsValid(WorldContext) ? WorldContext->GetWorld() : nullptr;
+    if (World && World->WorldType == EWorldType::Editor)
+        return World->SpawnActor<AARExpeditionPassage>(AARExpeditionPassage::StaticClass(), Location, FRotator::ZeroRotator);
+#endif
+    return nullptr;
 }
 
 bool UARDungeonEditorLibrary::ClearInheritedMapLighting(UObject* WorldContext)
