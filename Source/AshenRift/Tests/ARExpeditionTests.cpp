@@ -18,6 +18,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "UnrealClient.h"
@@ -35,10 +37,11 @@ class FARExpeditionCommand : public IAutomationLatentCommand
     double Deadline = FPlatformTime::Seconds() + 75;
     FString CaptureName;
     int32 CaptureFrames = 0;
+    TWeakObjectPtr<ACameraActor> ShopPreviewCamera;
 
-    void Capture(const TCHAR* Name)
+    void Capture(const TCHAR* Name, const TCHAR* Flag = TEXT("ARCapture"))
     {
-        if (!FParse::Param(FCommandLine::Get(), TEXT("ARCapture"))) return;
+        if (!FParse::Param(FCommandLine::Get(), Flag)) return;
 #if WITH_EDITOR
         GShaderCompilingManager->FinishAllCompilation();
 #endif
@@ -233,7 +236,23 @@ public:
                 DoorHit, FVector(-375, -40, 105), FVector(-117, -40, 105), FQuat::Identity, ECC_Visibility,
                 FCollisionShape::MakeCapsule(42, 96), DoorQuery))) return true;
             if (!CheckDungeon(World, Player, Portal, ShopApproach)) return true;
+            AActor* Sign = nullptr;
+            for (TActorIterator<AActor> It(World); It; ++It)
+                if (It->ActorHasTag(TEXT("DungeonShopSign"))) Sign = *It;
+            if (!Test.TestNotNull(TEXT("Dungeon 1 has a wooden sign at its trading table"), Sign)) return true;
             Stage = 3;
+            if (FParse::Param(FCommandLine::Get(), TEXT("ARCaptureDungeonShop")))
+            {
+                const FVector Focus = Sign->GetActorLocation() - FVector(0, 0, 63);
+                const FVector Eye = Focus + FVector(-430, 51, 62);
+                ShopPreviewCamera = World->SpawnActor<ACameraActor>(Eye, (Focus - Eye).Rotation());
+                if (!Test.TestNotNull(TEXT("Shop preview camera is available"), ShopPreviewCamera.Get())) return true;
+                ShopPreviewCamera->GetCameraComponent()->SetFieldOfView(65.f);
+                PC->SetViewTarget(ShopPreviewCamera.Get());
+                UI->SetVisibility(ESlateVisibility::Collapsed);
+                Capture(TEXT("DungeonShop045.png"), TEXT("ARCaptureDungeonShop"));
+                return false;
+            }
             if (FParse::Param(FCommandLine::Get(), TEXT("ARCapture")))
             {
                 Player->SetActorLocation(FVector(-570, -25, 99));
@@ -243,6 +262,13 @@ public:
             return false;
         }
         case 3:
+            if (ShopPreviewCamera.IsValid())
+            {
+                PC->SetViewTarget(Player);
+                UI->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+                ShopPreviewCamera->Destroy();
+                ShopPreviewCamera.Reset();
+            }
             if (!CheckDungeon(World, Player, Portal, ShopApproach)) return true;
             Mode->ClearRunActors();
             Player->SetActorLocation(ShopApproach);

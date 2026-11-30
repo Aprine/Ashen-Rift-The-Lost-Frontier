@@ -20,6 +20,17 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.45 — 2026-12-01
+
+### Changed
+
+- Moved the Dungeon 1 trade interaction to the long table with bottles and added a painted wooden 商店 sign above it.
+
+### Validation
+
+- Rendered the sign in Unreal's off-screen mode and verified its text orientation. The expedition integration test reached the relocated counter, opened the shop and returned through extraction.
+- The Windows Development build passed all seven cooked expedition suites.
+
 ## 0.44 — 2026-11-30
 
 ### Changed

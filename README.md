@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.44 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.45 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -51,9 +51,9 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 
 ![The castle, market and streets of Kuangxin's town](Docs/Images/town-castle-and-market.png)
 
-![The Warrior in Dungeon 1, with the shop counter and the blue extraction portal through the right doorway](Docs/Images/dungeon-1-trader-and-extraction.png)
+![A wooden sign reading 商店 above the potion table in Dungeon 1](Docs/Images/dungeon-1-shop-045.png)
 
-*Dungeon 1 was retaken in version 0.20 at 1920 × 1080 with the HUD hidden. The town screenshot is from version 0.10.*
+*The Dungeon 1 shop was captured in version 0.45 at 1600 × 900 with the HUD hidden. The town screenshot is from version 0.10.*
 
 ![Raider with axe, Hexer with staff, and Sentinel with sword and shield, from left to right](Docs/Images/kaykit-enemies-020.png)
 
@@ -115,6 +115,8 @@ The town preparation panel shows separate difficulty previews for Random Expedit
 In the infirmary, stand beside the medicine table and press **E** when its treatment prompt appears. The table, beds, shelf and keg block movement and the camera.
 
 In Dungeon 3, find the **route board**, press **E**, then press **4** to preview the modular branch. Select a room, follow the HUD to the green passage and press **E** to enter. Press **M** inside to reopen the map. Press **R** at settlement to return to town.
+
+In Dungeon 1, approach the long table under the wooden **商店** sign and press **E** to trade with the gold earned on the current run.
 
 Enemy and Warden health bars appear when the enemy is visible from the camera. Dungeon passages use open arches. In generated ruins, door beams block the camera while the opening stays clear for dodging. A hit through a clear opening alerts the Warden, which pursues the attacker as far as the terrain allows.
 
