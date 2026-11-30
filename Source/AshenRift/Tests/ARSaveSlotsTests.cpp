@@ -14,6 +14,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Slate/SceneViewport.h"
 #include "UnrealClient.h"
 #include "../ARGameWidget.h"
 #include "../ARHealthComponent.h"
@@ -28,7 +29,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FARSaveSlotsTest, "AshenRift.Integration.SaveSl
 
 namespace
 {
-    enum class EStep { Title, Guide, Legacy, PlayTime, SecondSlot, Confirmation, DeleteAndReuse };
+    enum class EStep { DisconnectPlayer, ReconnectPlayer, Title, Guide, Legacy, PlayTime, SecondSlot, Confirmation, DeleteAndReuse };
 
     FString ProfilePath(const FString& Slot)
     {
@@ -66,8 +67,9 @@ namespace
             auto* Player = Controller ? Cast<AARPlayerCharacter>(Controller->GetPawn()) : nullptr;
             auto* HUD = Controller ? Cast<AARPrototypeHUD>(Controller->GetHUD()) : nullptr;
             auto* State = World ? World->GetGameInstance<UARRunGameInstance>() : nullptr;
-            if (!Player || !HUD || !HUD->GameUI || !State || !State->UsesSaveSlotPicker() ||
-                !State->GetProfileSlot().StartsWith(TEXT("AshenRift_Automation_")) || !Player->IsAtCamp() ||
+            if (!HUD || !HUD->GameUI || !State || !State->UsesSaveSlotPicker() ||
+                !State->GetProfileSlot().StartsWith(TEXT("AshenRift_Automation_")) ||
+                (!Player && Step != EStep::ReconnectPlayer) ||
                 FScreenshotRequest::IsScreenshotRequested()) return false;
             auto& UI = *HUD->GameUI;
             const auto Press = [&UI](const FKey& Key)
@@ -76,6 +78,38 @@ namespace
             };
             switch (Step)
             {
+            case EStep::DisconnectPlayer:
+            {
+                auto* Viewport = World->GetGameViewport();
+                auto* SceneViewport = Viewport ? Viewport->GetGameViewport() : nullptr;
+                if (!Test.TestNotNull(TEXT("The title has a scene viewport"), SceneViewport)) return true;
+                SceneViewport->SetPlayInEditorIsSimulate(true);
+                UI.Refresh();
+                SceneViewport->SetPlayInEditorIsSimulate(false);
+                if (!Test.TestTrue(TEXT("Switching to simulation hides the title even if the player remains possessed"),
+                    UI.CurrentScreen() == EARUIScreen::AwaitingPlayer && !UI.FindAction(TEXT("Start")))) return true;
+                UI.Refresh();
+                OriginalPlayer = Player;
+                const int32 SelectedSlot = State->ActiveSaveSlot();
+                Controller->UnPossess();
+                // Match the editor viewport input state when it starts in simulation.
+                Viewport->SetIgnoreInput(false);
+                UI.Refresh();
+                if (!Test.TestTrue(TEXT("The UI waits for possession without taking viewport input"),
+                    UI.CurrentScreen() == EARUIScreen::AwaitingPlayer && !UI.FindAction(TEXT("Start")) &&
+                    !Viewport->IgnoreInput() && !Press(EKeys::Enter))) return true;
+                if (!Test.TestTrue(TEXT("Waiting for the character leaves the selected slot and save files unchanged"),
+                    !UI.ExecuteAction(TEXT("Start")) && State->ActiveSaveSlot() == SelectedSlot &&
+                    !State->SaveSlotInfo(1).bExists)) return true;
+                Step = EStep::ReconnectPlayer;
+                break;
+            }
+            case EStep::ReconnectPlayer:
+                if (!Test.TestTrue(TEXT("The original character is available to possess"), OriginalPlayer.IsValid())) return true;
+                Controller->Possess(OriginalPlayer.Get());
+                UI.Refresh();
+                Step = EStep::Title;
+                break;
             case EStep::Title:
             {
                 const auto* Backdrop = UI.WidgetTree->FindWidget<UImage>(TEXT("TitleEnvironment"));
@@ -118,8 +152,13 @@ namespace
                     State->SaveSlotInfo(1).LastSavedUtc != FDateTime::MinValue() &&
                     !State->SaveSlotInfo(2).bExists && !State->SaveSlotInfo(3).bExists &&
                     UI.FindAction(TEXT("AskDeleteSave"), 1) && !UI.FindAction(TEXT("AskDeleteSave"), 2))) return true;
-                if (!Test.TestTrue(TEXT("The camp reloads legacy talents, tier and stash"),
-                    UI.ExecuteAction(TEXT("OpenSaveSlot"), 1) && UI.CurrentScreen() == EARUIScreen::Camp &&
+                Player->SetActorLocation(Player->GetActorLocation() + FVector(0, 0, 1200));
+                auto* OpenLegacy = UI.FindAction(TEXT("OpenSaveSlot"), 1);
+                if (!Test.TestTrue(TEXT("An existing save can be selected from an editor camera spawn away from camp"),
+                    !Player->IsAtCamp() && OpenLegacy)) return true;
+                OpenLegacy->OnClicked.Broadcast();
+                if (!Test.TestTrue(TEXT("Selecting the save returns the player to camp and reloads talents, tier and stash"),
+                    Player->IsAtCamp() && UI.CurrentScreen() == EARUIScreen::Camp &&
                     World->GetGameViewport() && !World->GetGameViewport()->IgnoreInput() &&
                     State->Profile->BankGold == 56 && State->Profile->BankRunes == 3 &&
                     State->SelectedExpeditionTier() == 2 && Player->Health->MaxHealth == 110.f &&
@@ -142,13 +181,15 @@ namespace
             }
             case EStep::SecondSlot:
             {
+                Player->SetActorLocation(Player->GetActorLocation() + FVector(0, 0, 1200));
                 if (!Test.TestTrue(TEXT("Opening an empty slot creates only that profile and clears transient loadout"),
-                    UI.ExecuteAction(TEXT("OpenSaveSlot"), 2) && State->ActiveSaveSlot() == 2 &&
+                    !Player->IsAtCamp() && Press(EKeys::Two) && Player->IsAtCamp() && State->ActiveSaveSlot() == 2 &&
                     State->GetProfileSlot() == Root + TEXT("_Slot2") && State->Profile->BankGold == 0 &&
                     State->TalentRank(TEXT("Vitality")) == 0 && State->PreparedLoadout.Num() == 0 &&
                     Player->Health->MaxHealth == 100.f && State->SaveSlotInfo(2).bHasPlayTime)) return true;
                 if (!Test.TestTrue(TEXT("Only the selected save receives the loot and unlock, and death loses held items"),
                     State->BeginExpedition(19, Player->Inventory, 1) && !State->DeleteSaveSlot(1) &&
+                    !State->OpenSaveSlot(1, Player) && State->ActiveSaveSlot() == 2 &&
                     State->AddCurrency(26, 2) && Player->Inventory->TryAdd(TEXT("Potion"), 1) &&
                     State->BeginExtraction() && State->SettleRun(true, Player->Inventory) && State->ReturnToHub() &&
                     State->BeginRun(23, Player->Inventory) && State->AddCurrency(275, 0) &&
@@ -211,7 +252,8 @@ namespace
 
     private:
         FAutomationTestBase& Test;
-        EStep Step = EStep::Title;
+        EStep Step = EStep::DisconnectPlayer;
+        TWeakObjectPtr<AARPlayerCharacter> OriginalPlayer;
         FString Root;
         const double Deadline = FPlatformTime::Seconds() + 55.;
         double WaitUntil = 0.;

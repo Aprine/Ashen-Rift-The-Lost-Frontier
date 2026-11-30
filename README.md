@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.38 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.39 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -151,7 +151,9 @@ The play script uses your local Unreal installation. The Development game execut
 
 Combat continues while the inventory, trader, route board or branch map is open. Opening a panel displays the cursor and blocks movement, camera and attack input. The dedicated pause menu freezes the game world, cooldowns and extraction progress.
 
-In editor Play-in-Editor sessions, Esc may stop play instead of opening the pause menu. Use the standalone window to check pause behaviour; Shift + F1 releases the editor mouse cursor.
+In UE4, choose **Selected Viewport** from the Play dropdown to open the title. If you started in **Simulate**, click **Possess** or press **F8** to enter play. Selecting a save moves you to camp even when Play starts at the current camera location.
+
+Esc can stop a Play-in-Editor session. Test the in-game pause menu in Standalone Game. Shift + F1 releases the editor mouse cursor.
 
 ## Run and progression rules
 

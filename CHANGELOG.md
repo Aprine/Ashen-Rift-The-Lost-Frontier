@@ -20,6 +20,17 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.39 — 2026-11-30
+
+### Fixed
+
+- The play interface waits for a possessed character and leaves viewport input alone during simulation. The title becomes interactive once the player has control.
+- Selecting an existing or empty save slot from a viewport camera start now moves the character to camp and opens expedition preparation.
+
+### Validation
+
+- The UE4.27.2 Development Editor build, project Blueprint compilation and all 28 automated regressions passed. The tests covered simulation and possession transitions, title controls, and both existing and empty save slots. The installed editor module also passed the off-screen title and save-slot test from the main project directory.
+
 ## 0.38 — 2026-11-30
 
 ### Added

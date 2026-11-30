@@ -31,7 +31,7 @@ public:
 };
 
 UENUM(BlueprintType)
-enum class EARUIScreen : uint8 { Game, MainMenu, Pause, Camp, Inventory, Shop, Result, Routes, BranchMap, SaveSlots, ConfirmDeleteSave, TitleSettings, TitleGuide };
+enum class EARUIScreen : uint8 { Game, MainMenu, Pause, Camp, Inventory, Shop, Result, Routes, BranchMap, SaveSlots, ConfirmDeleteSave, TitleSettings, TitleGuide, AwaitingPlayer };
 
 UCLASS(Blueprintable)
 class ASHENRIFT_API UARGameWidget : public UUserWidget
@@ -75,7 +75,7 @@ private:
     UPROPERTY() UBorder* BossPanel = nullptr;
     UPROPERTY() TMap<FName, UTextBlock*> Labels;
     UPROPERTY() TMap<FName, UARActionButton*> Actions;
-    EARUIScreen View = EARUIScreen::Game;
+    EARUIScreen View = EARUIScreen::AwaitingPlayer;
     EARUIScreen TitleScreen = EARUIScreen::MainMenu;
     int32 PendingSlotDelete = 0;
     FString SaveSlotNotice;

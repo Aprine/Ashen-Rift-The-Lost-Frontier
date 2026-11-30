@@ -44,7 +44,11 @@ bool UARRunGameInstance::CanChooseSaveSlot() const
 bool UARRunGameInstance::OpenSaveSlot(int32 Index, AARPlayerCharacter* Player)
 {
     if (Index < 1 || Index > SaveSlotCount || !CanChooseSaveSlot() || !IsValid(Player) ||
-        Player->GetGameInstance() != this || !Player->IsAtCamp()) return false;
+        Player->GetGameInstance() != this)
+    {
+        LastError = TEXT("当前无法打开此存档。请在营地准备就绪后重试。");
+        return false;
+    }
     SetPlayClockRunning(false);
     if (!SavePlayTime()) return false;
 

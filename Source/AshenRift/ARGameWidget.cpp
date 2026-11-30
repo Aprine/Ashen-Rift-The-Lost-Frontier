@@ -33,6 +33,8 @@
 #include "Components/ScaleBox.h"
 #include "Components/Spacer.h"
 #include "Components/ScrollBox.h"
+#include "Engine/GameViewportClient.h"
+#include "Slate/SceneViewport.h"
 #include "Styling/CoreStyle.h"
 #include "Rendering/DrawElements.h"
 #include "GameFramework/PlayerController.h"
@@ -418,7 +420,7 @@ void UARGameWidget::NativeConstruct()
     Super::NativeConstruct();
     bIsFocusable = true;
     SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-    BuildScreen(bMainMenu ? EARUIScreen::MainMenu : EARUIScreen::Game);
+    BuildScreen(EARUIScreen::AwaitingPlayer);
     Refresh();
 }
 TSharedRef<SWidget> UARGameWidget::RebuildWidget()
@@ -435,14 +437,17 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Screen == EARUIScreen::ConfirmDeleteSave || Screen == EARUIScreen::TitleSettings || Screen == EARUIScreen::TitleGuide;
     SetTitleBackdropVisible(bTitle);
     const bool bHome = Screen == EARUIScreen::MainMenu;
+    const bool bWaiting = Screen == EARUIScreen::AwaitingPlayer;
     Modal->SetVisibility(Screen == EARUIScreen::Game ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    if (bWaiting) Modal->SetVisibility(ESlateVisibility::HitTestInvisible);
     Modal->SetPadding(FMargin(bHome ? 0 : 24));
     Modal->SetBrushColor(bHome ? FLinearColor::Transparent : FLinearColor(.018f, .027f, .041f, 1));
-    Dimmer->SetVisibility(Screen == EARUIScreen::Game || bHome ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    Dimmer->SetVisibility(Screen == EARUIScreen::Game || bHome || bWaiting ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     const bool bSide = Screen == EARUIScreen::Inventory || Screen == EARUIScreen::Shop;
     Dimmer->SetBrushColor(FLinearColor(.003f, .006f, .012f, bSide ? .3f : .7f));
     FVector2D Size = bSide ? FVector2D(500, 660) : FVector2D(640, 600);
     if (bHome) Size = HudDesignSize;
+    if (bWaiting) Size = FVector2D(580, 122);
     if (Screen == EARUIScreen::Camp) Size = FVector2D(1060, 684);
     if (Screen == EARUIScreen::TitleSettings) Size = FVector2D(630, 315);
     if (Screen == EARUIScreen::TitleGuide) Size = FVector2D(770, 500);
@@ -453,7 +458,19 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Size.Y = IsValid(OpenBranch->RuinsAltar()) || IsValid(OpenBranch->RuinsTreatment()) ? 684 : 660;
     auto* ModalSlot = Cast<UCanvasPanelSlot>(Modal->Slot);
     ModalSlot->SetPosition(bSide ? FVector2D(758, 30) : (FVector2D(1280, 720) - Size) * .5f); ModalSlot->SetSize(Size);
-    if (bHome) BuildTitleMenu();
+    if (bWaiting)
+    {
+        StatusPanel->SetVisibility(ESlateVisibility::Hidden);
+        PromptPanel->SetVisibility(ESlateVisibility::Hidden);
+        FooterPanel->SetVisibility(ESlateVisibility::Hidden);
+        BossPanel->SetVisibility(ESlateVisibility::Collapsed);
+        const bool bEditorPlay = GetWorld() && GetWorld()->WorldType == EWorldType::PIE;
+        Text(ModalBody, TEXT("等待接管角色"), 25, Gold);
+        Gap(ModalBody, 8);
+        Text(ModalBody, bEditorPlay ? TEXT("在 UE4 工具栏点击「接管」，或按 F8 进入游戏。")
+            : TEXT("角色生成后将打开游戏界面。"), 17, Cyan);
+    }
+    else if (bHome) BuildTitleMenu();
     else if (Screen == EARUIScreen::TitleSettings) BuildTitleSettings();
     else if (Screen == EARUIScreen::TitleGuide) BuildTitleGuide();
     else if (Screen == EARUIScreen::SaveSlots) BuildSaveSlots();
@@ -614,6 +631,7 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
 }
 void UARGameWidget::ApplyInputMode()
 {
+    if (View == EARUIScreen::AwaitingPlayer) return;
     auto* Controller = GetOwningPlayer(); if (!Controller) return;
     Controller->bShowMouseCursor = View != EARUIScreen::Game;
     if (View == EARUIScreen::Game)
@@ -637,7 +655,19 @@ void UARGameWidget::NativeTick(const FGeometry& Geometry, float DeltaSeconds)
 
 void UARGameWidget::Refresh()
 {
-    auto* P = Player(); auto* S = Run(); if (!bBuilt || !P || !S) return;
+    if (!bBuilt) return;
+    auto* P = Player();
+    auto* S = Run();
+    const auto* World = GetWorld();
+    const auto* Viewport = World ? World->GetGameViewport() : nullptr;
+    const auto* SceneViewport = Viewport ? Viewport->GetGameViewport() : nullptr;
+    if (!P || (SceneViewport && SceneViewport->GetPlayInEditorIsSimulate()))
+    {
+        if (View != EARUIScreen::AwaitingPlayer) BuildScreen(EARUIScreen::AwaitingPlayer);
+        if (S) S->SetPlayClockRunning(false);
+        return;
+    }
+    if (!S) return;
     if (S->Phase != EARRunPhase::Hub) bMainMenu = false;
     if (bPaused && (S->Phase == EARRunPhase::Result || S->Phase == EARRunPhase::Settling))
     { bPaused = false; UGameplayStatics::SetGamePaused(this, false); }

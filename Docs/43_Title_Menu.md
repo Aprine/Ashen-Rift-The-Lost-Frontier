@@ -8,6 +8,10 @@
 
 ![出征指南显示营地、地牢和撤离的实际操作](Images/title-guide-038.png)
 
+## 在 UE4 中进入游戏
+
+在「播放」下拉菜单中选 **选定视口**。如果已在 **模拟** 模式，点击工具栏的 **接管** 或按 **F8**。从 0.39 起，游戏等到角色可操作后才显示标题菜单。选择有效存档后会自动进入营地，即使从编辑器当前镜头位置开始也可以正常选档。
+
 ## 背景素材
 
 全屏要塞背景使用内置 ImageGen 生成。字标、按钮和中文内容由 UE4 UMG 渲染。背景源图可用 `Scripts/import_title_art.py` 经 UE4 的 Python 命令行导入。 [背景源图](../Data/UI/TitleEnvironment.png) · [UE4 贴图资源](../Content/AshenRift/UI/T_AR_TitleEnvironment.uasset)
