@@ -457,7 +457,7 @@ void AARBoss::Tick(float DeltaSeconds)
     }
 
     if (ProvokedPlayer.Get() != Player && !CanPursue(Player)) return;
-    if (!ClearSight(Player)) { Pursue(Player); return; }
+    if (!ClearSight(Player)) { Pursue(Player, true); return; }
     const FVector Offset = Player->GetActorLocation() - GetActorLocation();
     SetActorRotation(FRotator(0, Offset.Rotation().Yaw, 0));
     const float Distance = Offset.Size();
@@ -465,7 +465,7 @@ void AARBoss::Tick(float DeltaSeconds)
     if (bInSlamRange)
         if (auto* Audio = UARFeedbackSubsystem::Get(this)) Audio->RefreshWardenEncounter(*this, Now);
     if (bInSlamRange && Now >= NextCastAt) StartAttack(EARWardenAttack::Slam, Player, Now);
-    else if (Distance > 210.f) Pursue(Player);
+    else if (Distance > 210.f) Pursue(Player, true);
     else if (Now >= NextAttackAt) StartAttack(bNextPunch ? EARWardenAttack::Punch : EARWardenAttack::Sweep, Player, Now);
 }
 

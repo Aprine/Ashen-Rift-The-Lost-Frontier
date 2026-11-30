@@ -2,13 +2,19 @@
 
 For commandlet use, pass "-ini:Engine:[/Script/NavigationSystem.NavigationSystemV1]:CrowdManagerClass=None"
 during asset editing so removing stale Recast actors does not recreate the editor crowd manager.
+Set ASHEN_DOOR_REPAIR_MAP to one map name to repair only that map.
 """
+
+import os
 
 import unreal as u
 
 editor = u.EditorLevelLibrary
 
 placements = {
+    'Map_Dungeon1': {
+        'SM_wall_doorway_scaffold_door': ((-185, 195, 0), 90),
+    },
     'Map_Dungeon2': {
         'SM_wall_doorway_scaffold_door': ((-180, -943, 0), 0),
         'SM_wall_doorway_door': ((1190, -344, 0), 0),
@@ -23,7 +29,9 @@ placements = {
     },
 }
 
-for map_name, doors in placements.items():
+target_map = os.environ.get('ASHEN_DOOR_REPAIR_MAP')
+for map_name in [target_map] if target_map else placements:
+    doors = placements[map_name]
     assert editor.load_level('/Game/AshenRift/Maps/' + map_name)
     actors = {a.get_actor_label(): a for a in editor.get_all_level_actors()}
     for label, (location, yaw) in doors.items():

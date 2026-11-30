@@ -18,7 +18,7 @@ bool AAREnemy::CanPursue(AActor* Target)
     if (!bHasTarget) GetCharacterMovement()->StopMovementImmediately();
     return bHasTarget;
 }
-void AAREnemy::Pursue(AActor* Target)
+void AAREnemy::Pursue(AActor* Target, bool bAllowPartialPath)
 {
     if (!bNavigationEnabled) { AddMovementInput((Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(), 1, true); return; }
     const float Now = GetWorld()->GetTimeSeconds();
@@ -27,7 +27,7 @@ void AAREnemy::Pursue(AActor* Target)
         NextPathAt = Now + .45f;
         auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, GetActorLocation(), Target->GetActorLocation(), this);
         PathPoints.Empty();
-        if (Path && Path->IsValid() && !Path->IsPartial()) PathPoints = Path->PathPoints;
+        if (Path && Path->IsValid() && (bAllowPartialPath || !Path->IsPartial())) PathPoints = Path->PathPoints;
         NavigationPointCount = PathPoints.Num();
         PathIndex = 1;
     }

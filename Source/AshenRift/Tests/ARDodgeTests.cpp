@@ -6,7 +6,10 @@
 #include "AudioMixerBlueprintLibrary.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
 #include "UnrealClient.h"
 #include "HAL/PlatformTime.h"
 #include "Engine/Engine.h"
@@ -34,7 +37,8 @@ namespace
     enum class EDodgeStep
     {
         Town, Arrive, ReadInput, Paused, ReturnVulnerability, CheckWindup,
-        Wall, CheckWall, BossReady, Telegraph, Evade, BossImpact, Portal, LeavePortal, BackAtTown
+        Wall, CheckWall, Doorway, CheckDoorway, PartialPath, CheckPursuit,
+        BossReady, Telegraph, Evade, BossImpact, Portal, LeavePortal, BackAtTown
     };
 
     class FARDodgeCommand : public IAutomationLatentCommand
@@ -55,6 +59,10 @@ namespace
         FVector Start;
         FVector FrozenPosition;
         FVector WallDirection;
+        FVector DoorCenter;
+        float PursuitStartedAt = 0.f;
+        TWeakObjectPtr<AActor> DoorObstruction;
+        TWeakObjectPtr<AAREnemy> PursuitBoss;
         TWeakObjectPtr<AAREnemy> WindupTarget;
         TWeakObjectPtr<AAREnemy> Elite;
         TWeakObjectPtr<AARBoss> Warden;
@@ -216,7 +224,79 @@ namespace
                 const float Travel = FVector::DotProduct(Player->GetActorLocation() - Start, WallDirection);
                 if (!Test.TestTrue(TEXT("The dodge sweeps against an actual generated exterior wall"),
                     Travel > 20 && Travel < 140 && Wing->RoomAt(Player->GetActorLocation()) == DodgeTestRoom(EARBranchRoom::Entry))) return true;
+                return Advance(EDodgeStep::Doorway);
+            }
+
+            case EDodgeStep::Doorway:
+            {
+                if (Player->DodgeCooldownRemaining() > 0.f) return false;
+                DoorCenter = (Wing->Center(DodgeTestRoom(EARBranchRoom::Entry)) + Wing->Center(DodgeTestRoom(EARBranchRoom::Guard))) * .5f;
+                const FVector DoorDirection = -WallDirection;
+                PlacePlayer(Player, PC, DoorCenter - DoorDirection * 220.f + StandingOffset, WallDirection.Rotation().Yaw);
+                PC->SetControlRotation(FRotator(-49.f, WallDirection.Rotation().Yaw, 0));
+                Player->CameraBoom->TickComponent(0.f, LEVELTICK_All, &Player->CameraBoom->PrimaryComponentTick);
+                if (!Test.TestTrue(TEXT("The live shoulder camera retracts at the generated door beam"),
+                    Player->CameraBoom->IsCollisionFixApplied() &&
+                    FVector::DotProduct(Player->FollowCamera->GetComponentLocation() - DoorCenter, DoorDirection) < 0.f)) return true;
+
+                PlacePlayer(Player, PC, DoorCenter - DoorDirection * 115.f + StandingOffset, DoorDirection.Rotation().Yaw);
+                Player->Dodge();
+                if (!Test.TestTrue(TEXT("The player can start a dodge in the doorway"), Player->IsDodging())) return true;
+                return Advance(EDodgeStep::CheckDoorway);
+            }
+
+            case EDodgeStep::CheckDoorway:
+            {
+                if (Player->IsDodging()) return false;
+                if (!Test.TestTrue(TEXT("The dodge clears the open doorway into the next room"),
+                    Wing->RoomAt(Player->GetActorLocation()) == DodgeTestRoom(EARBranchRoom::Guard) &&
+                    FVector::DotProduct(Player->GetActorLocation() - DoorCenter, -WallDirection) > 180.f)) return true;
                 BossMove = 0;
+                if (bMage) return Advance(EDodgeStep::BossReady);
+
+                // Simulate an obstructed doorway with a gap too narrow for the Warden's navigation agent.
+                const FVector Across = FVector::CrossProduct(FVector::UpVector, WallDirection);
+                DoorObstruction = World->SpawnActor<AActor>();
+                auto* Blocker = NewObject<UBoxComponent>(DoorObstruction.Get());
+                DoorObstruction->SetRootComponent(Blocker);
+                DoorObstruction->AddInstanceComponent(Blocker);
+                Blocker->SetBoxExtent(FVector(150, 50, 200));
+                Blocker->SetCollisionProfileName(TEXT("BlockAll"));
+                Blocker->RegisterComponent();
+                DoorObstruction->SetActorLocationAndRotation(DoorCenter + Across * 55.f + FVector(0, 0, 200), Across.Rotation());
+                const FVector BossStart = DoorCenter + WallDirection * 520.f + FVector(0, 0, 155);
+                PursuitBoss = Mode->SpawnExpeditionEnemy(Mode->BossClass.Get(), BossStart, BossStart, NAME_None, 1);
+                if (!Test.TestNotNull(TEXT("A Warden spawned in front of the blocked doorway"), PursuitBoss.Get())) return true;
+                PursuitBoss->SetActorTickEnabled(false);
+                PlacePlayer(Player, PC, DoorCenter - WallDirection * 650.f + StandingOffset, WallDirection.Rotation().Yaw);
+                auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+                if (!Test.TestNotNull(TEXT("Generated rooms have runtime navigation"), Nav)) return true;
+                Nav->Build();
+                ResumeAt = FPlatformTime::Seconds() + 8.;
+                return Advance(EDodgeStep::PartialPath);
+            }
+
+            case EDodgeStep::PartialPath:
+            {
+                const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, PursuitBoss->GetActorLocation(),
+                    Player->GetActorLocation(), PursuitBoss.Get());
+                const bool bPartial = Path && Path->IsValid() && Path->IsPartial() && Path->PathPoints.Num() > 1;
+                if (!bPartial && FPlatformTime::Seconds() < ResumeAt) return false;
+                if (!Test.TestTrue(TEXT("The Warden has a usable partial path to the obstruction"), bPartial)) return true;
+                UGameplayStatics::ApplyDamage(PursuitBoss.Get(), 1.f, PC, Player, nullptr);
+                PursuitBoss->SetActorTickEnabled(true);
+                PursuitStartedAt = Now;
+                return Advance(EDodgeStep::CheckPursuit);
+            }
+
+            case EDodgeStep::CheckPursuit:
+            {
+                if (Now - PursuitStartedAt < 5.5f) return false;
+                const float DistanceFromDoor = FVector::DotProduct(PursuitBoss->GetActorLocation() - DoorCenter, WallDirection);
+                if (!Test.TestTrue(TEXT("The provoked Warden approaches the blocked doorway and stays on its own side"),
+                    DistanceFromDoor >= 95.f && DistanceFromDoor < 260.f)) return true;
+                PursuitBoss->Destroy();
+                DoorObstruction->Destroy();
                 return Advance(EDodgeStep::BossReady);
             }
 

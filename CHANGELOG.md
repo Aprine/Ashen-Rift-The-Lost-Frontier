@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.43 — 2026-11-30
+
+### Fixed
+
+- Moved Dungeon 1's angled wooden door leaf beside its arch and fitted collision to the wood while keeping the opening clear.
+- Added collision to generated doorway beams so the shoulder camera retracts under the beam. Both player classes can dodge through the opening.
+- The Warden follows a partial navigation route as far as it can safely walk toward the player when an obstruction cuts off the full route.
+
+### Validation
+
+- UE4.27.2 Editor and Windows Game builds passed. The Windows staged build passed seven cooked expedition suites, covering authored dungeons, random expeditions, line of sight, doorway dodging and Warden pursuit.
+
 ## 0.42 — 2026-11-30
 
 ### Fixed

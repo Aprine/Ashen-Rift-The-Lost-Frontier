@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.42 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.43 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
@@ -116,7 +116,7 @@ In the infirmary, stand beside the medicine table and press **E** when its treat
 
 In Dungeon 3, find the **route board**, press **E**, then press **4** to preview the modular branch. Select a room, follow the HUD to the green passage and press **E** to enter. Press **M** inside to reopen the map. Press **R** at settlement to return to town.
 
-Enemy and Warden health bars appear when the enemy is visible from the camera. In Dungeons 2 and 3, the wooden door leaves sit beside the open arches and block shots that hit the wood. A hit through a clear opening alerts the Warden to the attacker.
+Enemy and Warden health bars appear when the enemy is visible from the camera. In Dungeons 1–3, the wooden door leaves sit beside the open arches and block shots that hit the wood. In generated ruins, door beams block the camera while the opening stays clear for dodging. A hit through a clear opening alerts the Warden, which pursues the attacker as far as the terrain allows.
 
 The storeroom connects the elite room to either the merchant room or the exit. Defeat its guard and press **E** at the chest to claim two potions or two runes, as shown on the map.
 

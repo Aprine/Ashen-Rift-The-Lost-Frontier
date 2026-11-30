@@ -153,7 +153,7 @@ protected:
     UFUNCTION() virtual void Died();
     bool ClearSight(AActor* Target) const;
     bool CanPursue(AActor* Target);
-    void Pursue(AActor* Target);
+    void Pursue(AActor* Target, bool bAllowPartialPath = false);
     bool bHasTarget = false;
     bool bNextRaiderChop = true;
     bool bNavigationEnabled = false;

@@ -409,6 +409,8 @@ AActor* AARExpeditionBranchWing::BuildRoom(int32 Room, UBoxComponent*& CounterCo
         {
             Block(Shell, Root, Edge + Along * 600 + FVector(0, 0, 200), FVector(400, 50, 200), Yaw);
             Block(Shell, Root, Edge - Along * 600 + FVector(0, 0, 200), FVector(400, 50, 200), Yaw);
+            // The scaffold opening is 400 cm wide and the beam starts 320 cm above the floor.
+            Block(Shell, Root, Edge + FVector(0, 0, 360), FVector(200, 50, 40), Yaw);
         }
         else Block(Shell, Root, Edge + FVector(0, 0, 200), FVector(Half, 50, 200), Yaw);
     }
