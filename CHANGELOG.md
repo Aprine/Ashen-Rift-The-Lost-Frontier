@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.44 — 2026-11-30
+
+### Changed
+
+- Removed decorative wooden door leaves and their invisible blockers from Dungeons 1–3 and the Classic Frontier Dungeon. Replaced two combined door-and-frame meshes in the Dungeon 3 shop with open frames.
+- The map setup scripts remove these leaves when processing imported levels. Authored and generated room connections use open frames.
+
+### Validation
+
+- Audited all 14 map assets and found no remaining decorative leaf placements or references to closed wooden door meshes. The Classic Frontier Dungeon navigation test passed.
+- The Windows staged build passed all seven cooked expedition suites, including shop travel, extraction, line of sight and doorway dodging.
+
 ## 0.43 — 2026-11-30
 
 ### Fixed

@@ -1,8 +1,12 @@
 """Connect Kuangxin's Dungeon 3, shop and boss maps inside one expedition."""
 from collections import defaultdict
+import os
+import sys
 
 import unreal
 
+sys.path.insert(0, os.path.dirname(__file__))
+from remove_dungeon_door_leaves import open_door_frames, remove_door_leaves
 
 EDITOR = unreal.EditorLevelLibrary
 ASSETS = unreal.EditorAssetLibrary
@@ -123,6 +127,8 @@ def use_dynamic_lighting(world, actors):
 
 def prepare_room(name):
     assert EDITOR.load_level(MAPS + name), name
+    remove_door_leaves(persistent_actors())
+    open_door_frames(persistent_actors())
     actors = clean_actors()
     for actor in actors:
         # The persistent map owns its spawn, fog and skylight. Local torch
@@ -166,6 +172,7 @@ for room in ('Map_Shop', 'Map_Boss'):
     prepare_room(room)
 
 assert EDITOR.load_level(MAPS + 'Map_Dungeon3')
+remove_door_leaves(persistent_actors())
 world = EDITOR.get_editor_world()
 actors = clean_actors()
 for actor in actors:
@@ -188,9 +195,7 @@ for actor in actors:
     if not mesh:
         continue
     name = mesh.get_name()
-    if name in ('SM_wall_doorway_door', 'SM_wall_doorway_scaffold_door'):
-        set_no_collision(comp)
-    elif name in ('SM_wall_doorway', 'SM_wall_doorway_scaffold', 'SM_wall_open_scaffold'):
+    if name in ('SM_wall_doorway', 'SM_wall_doorway_scaffold', 'SM_wall_open_scaffold'):
         comp.set_static_mesh(frame)
         scale = actor.get_actor_scale3d()
         actor.set_actor_scale3d(unreal.Vector(max(1.25, scale.x), max(1.25, scale.y), scale.z))

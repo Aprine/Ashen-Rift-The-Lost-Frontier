@@ -76,7 +76,7 @@ namespace
                         It->SetActorEnableCollision(false);
                     }
                 }
-                if (!Test.TestTrue(TEXT("The authored Warden and open door colliders are present"),
+                if (!Test.TestTrue(TEXT("The authored Warden and open passage are available"),
                     Boss.IsValid() && CheckDoors(*World, *Player))) return true;
 
                 FVector From;
@@ -165,21 +165,14 @@ namespace
     private:
         bool CheckDoors(UWorld& World, const AARPlayerCharacter& Player)
         {
-            int32 Count = 0;
-            for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
-                if (It->ActorHasTag(TEXT("OpenDungeonDoorCollision"))) ++Count;
+            for (TActorIterator<AActor> It(&World); It; ++It)
+                if (It->ActorHasTag(TEXT("OpenDungeonDoorCollision")))
+                    return Test.TestTrue(TEXT("Dungeon 2 has no fitted door leaf blockers"), false);
             FCollisionQueryParams Query(SCENE_QUERY_STAT(ARDungeonDoorTest), false, &Player);
             FHitResult Hit;
-            const bool bLeafBlocks = World.LineTraceSingleByChannel(Hit,
-                FVector(-180, -1030, 135), FVector(-180, -899, 135), ECC_Visibility, Query);
-            const bool bParkedBesideFrame = bLeafBlocks && Hit.GetActor()->ActorHasTag(TEXT("OpenDungeonDoorCollision")) &&
-                Hit.GetComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block &&
-                Hit.GetComponent()->GetCollisionResponseToChannel(ECC_Camera) == ECR_Block &&
-                Hit.GetComponent()->GetCollisionResponseToChannel(ECC_WorldDynamic) == ECR_Block;
             const bool bOpeningBlocked = World.SweepSingleByChannel(Hit, FVector(60, -1060, 105), FVector(60, -685, 105),
                 FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(42, 96), Query);
-            return Test.TestTrue(TEXT("Both upright leaves have collision and the main arch stays walkable"),
-                Count == 2 && bParkedBesideFrame && !bOpeningBlocked);
+            return Test.TestFalse(TEXT("The main arch stays walkable after removing the leaves"), bOpeningBlocked);
         }
 
         bool FindCastingPoint(UWorld& World, const AARPlayerCharacter& Player, FVector& Result)

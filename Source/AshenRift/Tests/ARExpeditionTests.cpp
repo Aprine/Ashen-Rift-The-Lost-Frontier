@@ -229,11 +229,6 @@ public:
             Test.TestTrue(TEXT("New pawn keeps the Mage and carries one staff"), Player->SelectedClass == EARPlayerClass::Mage && Player->Inventory->Count(TEXT("OakStaff")) == 1 && State->Profile->Stash.FindRef(TEXT("OakStaff")) == 0);
             FCollisionQueryParams DoorQuery(SCENE_QUERY_STAT(ARDungeonOneDoor), false, Player);
             FHitResult DoorHit;
-            const bool bLeafBlocks = World->LineTraceSingleByChannel(DoorHit, FVector(-120, 195, 135),
-                FVector(-218, 195, 135), ECC_Visibility, DoorQuery);
-            if (!Test.TestTrue(TEXT("Dungeon 1's parked leaf blocks shots and characters"), bLeafBlocks &&
-                DoorHit.GetActor()->ActorHasTag(TEXT("OpenDungeonDoorCollision")) &&
-                DoorHit.GetComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block)) return true;
             if (!Test.TestFalse(TEXT("Dungeon 1's main arch is clear for the player capsule"), World->SweepSingleByChannel(
                 DoorHit, FVector(-375, -40, 105), FVector(-117, -40, 105), FQuat::Identity, ECC_Visibility,
                 FCollisionShape::MakeCapsule(42, 96), DoorQuery))) return true;

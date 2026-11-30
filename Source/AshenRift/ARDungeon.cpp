@@ -298,36 +298,6 @@ AActor* UARDungeonEditorLibrary::CreateNavigationBounds(UObject* WorldContext, F
 #endif
 }
 
-AActor* UARDungeonEditorLibrary::FitDoorLeafCollision(AActor* Leaf, AActor* Existing)
-{
-#if WITH_EDITOR
-    auto* World = IsValid(Leaf) ? Leaf->GetWorld() : nullptr;
-    if (!World || World->WorldType != EWorldType::Editor) return nullptr;
-    const auto* Visual = Leaf->FindComponentByClass<UStaticMeshComponent>();
-    auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-    if (!Visual || !Visual->GetStaticMesh() || !Cube) return nullptr;
-    const FBox Bounds = Visual->GetStaticMesh()->GetBoundingBox();
-    const FTransform Transform = Visual->GetComponentTransform();
-    const FVector Center = Transform.TransformPosition(Bounds.GetCenter());
-    FActorSpawnParameters Params;
-    Params.OverrideLevel = Leaf->GetLevel();
-    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    auto* Blocker = Cast<AStaticMeshActor>(Existing);
-    if (!Blocker) Blocker = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Center, Transform.Rotator(), Params);
-    if (!Blocker) return nullptr;
-    Blocker->SetActorLocationAndRotation(Center, Transform.GetRotation());
-    Blocker->GetStaticMeshComponent()->SetStaticMesh(Cube);
-    Blocker->SetActorScale3D(Bounds.GetSize() * Transform.GetScale3D().GetAbs() / 100.f);
-    Blocker->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
-    Blocker->SetActorHiddenInGame(true);
-    Blocker->Tags.AddUnique(TEXT("OpenDungeonDoorCollision"));
-    Blocker->MarkPackageDirty();
-    return Blocker;
-#else
-    return nullptr;
-#endif
-}
-
 bool UARDungeonEditorLibrary::ClearInheritedMapLighting(UObject* WorldContext)
 {
 #if WITH_EDITOR

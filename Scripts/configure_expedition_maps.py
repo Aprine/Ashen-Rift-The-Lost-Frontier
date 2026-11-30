@@ -1,6 +1,11 @@
 """Apply Ashen Rift gameplay placement to Kuangxin's three UE4 worlds."""
 import math
+import os
+import sys
 import unreal
+
+sys.path.insert(0, os.path.dirname(__file__))
+from remove_dungeon_door_leaves import remove_door_leaves
 
 level = unreal.EditorLevelLibrary
 assets = unreal.EditorAssetLibrary
@@ -58,11 +63,6 @@ def configure_doors(actors):
             # is height, and local X spans the doorway.
             scale = actor.get_actor_scale3d()
             actor.set_actor_scale3d(unreal.Vector(max(1.25, scale.x), max(1.25, scale.y), scale.z))
-        if name in ('SM_wall_doorway_door', 'SM_wall_doorway_scaffold_door'):
-            actor.modify()
-            component.modify()
-            component.set_collision_profile_name('NoCollision')
-            component.set_editor_property('can_ever_affect_navigation', False)
 
 
 def configure_walkable_floor(actors, source_label):
@@ -113,6 +113,7 @@ for name, layout in layouts.items():
     assert level.load_level(root + '/Maps/' + name)
     world = level.get_editor_world()
     world.get_world_settings().set_editor_property('default_game_mode', mode)
+    remove_door_leaves(level.get_all_level_actors())
     actors = level.get_all_level_actors()
     starts = [a for a in actors if isinstance(a, unreal.PlayerStart)]
     assert len(starts) == 1, name

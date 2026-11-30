@@ -1,10 +1,17 @@
 """Connect the preserved teammate layouts to the integrated level only."""
+import os
+import sys
+
 import unreal
+
+sys.path.insert(0, os.path.dirname(__file__))
+from remove_dungeon_door_leaves import remove_door_leaves
 
 MAP = '/Game/AshenRift/Maps/L_FrontierDungeon'
 level = unreal.EditorLevelLibrary
 lib = unreal.EditorAssetLibrary
 assert level.load_level(MAP)
+remove_door_leaves(level.get_all_level_actors())
 directors = [actor for actor in level.get_all_level_actors() if isinstance(actor, unreal.ARDungeonDirector)]
 assert len(directors) == 1
 director = directors[0]
@@ -51,11 +58,5 @@ for actor in level.get_all_level_actors():
             unreal.EditorStaticMeshLibrary.remove_collisions(mesh)
             body.set_editor_property('collision_trace_flag', unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
             lib.save_loaded_asset(mesh, only_if_is_dirty=False)
-    elif name.startswith('wall_doorway') and name.endswith('_door'):
-        # Open wooden leaves remain visible without encroaching on the passage.
-        actor.modify()
-        component.modify()
-        component.set_collision_profile_name('NoCollision')
-        component.set_editor_property('can_ever_affect_navigation', False)
 assert level.save_current_level()
 unreal.log('ASHEN_RIFT_FRONTIER_CONFIGURED')
