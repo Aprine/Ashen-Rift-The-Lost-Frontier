@@ -63,10 +63,12 @@ namespace
                     CheckAsset(TEXT("S_ARAtmosphere_Town"), 20.f) &&
                     CheckAsset(TEXT("S_ARAtmosphere_Ruins"), 24.f))) return true;
                 if (!UI->OpenMainMenu()) return false;
+                if (!Test.TestTrue(TEXT("Title settings are available on their own screen"),
+                    UI->ExecuteAction(TEXT("TitleSettings")) && UI->CurrentScreen() == EARUIScreen::TitleSettings)) return true;
                 TArray<USlider*> Sliders;
                 UI->WidgetTree->ForEachWidget([&Sliders](UWidget* Widget)
                 { if (auto* Slider = Cast<USlider>(Widget)) Sliders.Add(Slider); });
-                if (!Test.TestTrue(TEXT("Both independent sliders appear in the main menu"), Sliders.Num() == 2 &&
+                if (!Test.TestTrue(TEXT("Both independent sliders appear in title settings"), Sliders.Num() == 2 &&
                     UI->LabelText(TEXT("EffectsVolumeLabel")).Contains(TEXT("100%")) &&
                     UI->LabelText(TEXT("AmbienceVolumeLabel")).Contains(TEXT("65%")))) return true;
                 for (auto* Slider : Sliders)
@@ -188,7 +190,8 @@ namespace
 
         bool Depart(UARGameWidget& UI)
         {
-            if (!Test.TestTrue(TEXT("Use normal menu and Ruins deployment"), UI.ExecuteAction(TEXT("Start")) &&
+            if (!Test.TestTrue(TEXT("Use normal menu and Ruins deployment"), UI.ExecuteAction(TEXT("TitleBack")) &&
+                UI.ExecuteAction(TEXT("Start")) &&
                 UI.ExecuteAction(TEXT("DeployRuins")))) return true;
             Step = EStep::RuinsBed;
             return false;

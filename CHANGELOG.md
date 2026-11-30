@@ -20,6 +20,18 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added the canonical GitHub repository link and clone instructions for `Aprine/Ashen-Rift-The-Lost-Frontier`.
 - Excluded generated build output, caches, player saves, installers, backups and local environment files from repository uploads.
 
+## 0.38 — 2026-11-30
+
+### Added
+
+- A full-screen single-player title interface uses original Ashen Rift fortress art and links to the save picker, title settings, the expedition guide and quit. [Title screen](Docs/43_Title_Menu.md)
+- Class selection is in camp preparation after loading a save. Title settings reuse the existing volume controls and local preferences.
+
+### Validation
+
+- The UE4.27.2 Development Editor build, Blueprint compilation and all 28 final automated regressions passed. A profile recovery assertion that failed in the initial parallel run passed on the isolated reruns.
+- The title test exercised keyboard shortcuts, settings and guide navigation, both save picker entries, and gameplay input isolation. The title and guide were captured as full 1600 × 900 off-screen frames.
+
 ## 0.37 — 2026-11-30
 
 ### Added

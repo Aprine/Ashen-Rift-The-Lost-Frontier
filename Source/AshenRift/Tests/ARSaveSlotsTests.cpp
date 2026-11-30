@@ -1,8 +1,14 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Image.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "Input/Events.h"
+#include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -22,7 +28,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FARSaveSlotsTest, "AshenRift.Integration.SaveSl
 
 namespace
 {
-    enum class EStep { Legacy, PlayTime, SecondSlot, Confirmation, DeleteAndReuse };
+    enum class EStep { Title, Guide, Legacy, PlayTime, SecondSlot, Confirmation, DeleteAndReuse };
 
     FString ProfilePath(const FString& Slot)
     {
@@ -64,8 +70,35 @@ namespace
                 !State->GetProfileSlot().StartsWith(TEXT("AshenRift_Automation_")) || !Player->IsAtCamp() ||
                 FScreenshotRequest::IsScreenshotRequested()) return false;
             auto& UI = *HUD->GameUI;
+            const auto Press = [&UI](const FKey& Key)
+            {
+                return UI.NativeOnKeyDown(FGeometry(), FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0)).IsEventHandled();
+            };
             switch (Step)
             {
+            case EStep::Title:
+            {
+                const auto* Backdrop = UI.WidgetTree->FindWidget<UImage>(TEXT("TitleEnvironment"));
+                if (!Test.TestTrue(TEXT("The title opens with an imported backdrop and real single-player controls"),
+                    UI.CurrentScreen() == EARUIScreen::MainMenu && UI.FindAction(TEXT("Start")) &&
+                    UI.FindAction(TEXT("ManageSaves")) && UI.FindAction(TEXT("Quit")) &&
+                    Backdrop && Cast<UTexture2D>(Backdrop->Brush.GetResourceObject()))) return true;
+                if (!Test.TestTrue(TEXT("Gameplay shortcuts are isolated while a title screen is open"),
+                    World->GetGameViewport() && World->GetGameViewport()->IgnoreInput())) return true;
+                if (bCaptureTitle)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Title038_Main.png"), true, false);
+                Step = EStep::Guide;
+                break;
+            }
+            case EStep::Guide:
+                if (!Test.TestTrue(TEXT("Settings and expedition guide are safely reachable from the title"),
+                    Press(EKeys::O) && UI.CurrentScreen() == EARUIScreen::TitleSettings &&
+                    UI.FindAction(TEXT("Sound")) && Press(EKeys::Escape) && UI.CurrentScreen() == EARUIScreen::MainMenu &&
+                    Press(EKeys::G) && UI.CurrentScreen() == EARUIScreen::TitleGuide)) return true;
+                if (bCaptureTitle)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Title038_Guide.png"), true, false);
+                Step = EStep::Legacy;
+                break;
             case EStep::Legacy:
             {
                 Root = State->GetProfileSlot();
@@ -76,8 +109,10 @@ namespace
                 Legacy->Stash.Add(TEXT("LeatherArmor"), 1);
                 Legacy->TalentRanks.Add(TEXT("Vitality"), 1);
                 if (!Test.TestTrue(TEXT("A legacy save in the original slot opens the three-slot screen"),
-                    ARProfileStorage::Write(Root, Legacy) && UI.CurrentScreen() == EARUIScreen::MainMenu &&
-                    UI.ExecuteAction(TEXT("Start")) && UI.CurrentScreen() == EARUIScreen::SaveSlots)) return true;
+                    ARProfileStorage::Write(Root, Legacy) && UI.ExecuteAction(TEXT("TitleBack")) &&
+                    UI.CurrentScreen() == EARUIScreen::MainMenu && Press(EKeys::S) &&
+                    UI.CurrentScreen() == EARUIScreen::SaveSlots && UI.ExecuteAction(TEXT("SaveBack")) &&
+                    Press(EKeys::Enter) && UI.CurrentScreen() == EARUIScreen::SaveSlots)) return true;
                 if (!Test.TestTrue(TEXT("Legacy details, file timestamp, and empty choices display independently"),
                     State->SaveSlotInfo(1).bReadable && !State->SaveSlotInfo(1).bHasPlayTime &&
                     State->SaveSlotInfo(1).LastSavedUtc != FDateTime::MinValue() &&
@@ -85,6 +120,7 @@ namespace
                     UI.FindAction(TEXT("AskDeleteSave"), 1) && !UI.FindAction(TEXT("AskDeleteSave"), 2))) return true;
                 if (!Test.TestTrue(TEXT("The camp reloads legacy talents, tier and stash"),
                     UI.ExecuteAction(TEXT("OpenSaveSlot"), 1) && UI.CurrentScreen() == EARUIScreen::Camp &&
+                    World->GetGameViewport() && !World->GetGameViewport()->IgnoreInput() &&
                     State->Profile->BankGold == 56 && State->Profile->BankRunes == 3 &&
                     State->SelectedExpeditionTier() == 2 && Player->Health->MaxHealth == 110.f &&
                     UI.ExecuteAction(TEXT("PreparePlus"), 2) && State->PreparedLoadout.Num() == 1)) return true;
@@ -175,11 +211,12 @@ namespace
 
     private:
         FAutomationTestBase& Test;
-        EStep Step = EStep::Legacy;
+        EStep Step = EStep::Title;
         FString Root;
         const double Deadline = FPlatformTime::Seconds() + 55.;
         double WaitUntil = 0.;
         const bool bCapture = FParse::Param(FCommandLine::Get(), TEXT("ARCaptureSaveSlots"));
+        const bool bCaptureTitle = FParse::Param(FCommandLine::Get(), TEXT("ARCaptureTitleMenu"));
     };
 }
 

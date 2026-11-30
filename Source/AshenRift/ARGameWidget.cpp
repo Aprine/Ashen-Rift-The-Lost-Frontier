@@ -18,6 +18,8 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
@@ -364,9 +366,15 @@ UBorder* UARGameWidget::Panel(UCanvasPanel* Parent, FVector2D Position, FVector2
 void UARGameWidget::BuildRoot()
 {
     WidgetTree = NewObject<UWidgetTree>(this, TEXT("GameWidgetTree"));
+    auto* Layer = WidgetTree->ConstructWidget<UOverlay>();
+    Layer->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    WidgetTree->RootWidget = Layer;
+    BuildTitleBackdrop(Layer);
     auto* Scale = WidgetTree->ConstructWidget<UScaleBox>();
     Scale->SetStretch(EStretch::ScaleToFit);
-    WidgetTree->RootWidget = Scale;
+    auto* Foreground = Layer->AddChildToOverlay(Scale);
+    Foreground->SetHorizontalAlignment(HAlign_Fill);
+    Foreground->SetVerticalAlignment(VAlign_Fill);
     auto* Design = WidgetTree->ConstructWidget<USizeBox>();
     Design->SetWidthOverride(HudDesignSize.X); Design->SetHeightOverride(HudDesignSize.Y);
     Scale->AddChild(Design);
@@ -423,14 +431,21 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
     View = Screen;
     for (auto It = Labels.CreateIterator(); It; ++It) if (!It.Key().ToString().StartsWith(TEXT("Hud"))) It.RemoveCurrent();
     Actions.Empty(); ModalBody->ClearChildren();
+    const bool bTitle = Screen == EARUIScreen::MainMenu || Screen == EARUIScreen::SaveSlots ||
+        Screen == EARUIScreen::ConfirmDeleteSave || Screen == EARUIScreen::TitleSettings || Screen == EARUIScreen::TitleGuide;
+    SetTitleBackdropVisible(bTitle);
+    const bool bHome = Screen == EARUIScreen::MainMenu;
     Modal->SetVisibility(Screen == EARUIScreen::Game ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-    Dimmer->SetVisibility(Screen == EARUIScreen::Game ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-    const bool bLarge = Screen == EARUIScreen::MainMenu || Screen == EARUIScreen::Camp;
+    Modal->SetPadding(FMargin(bHome ? 0 : 24));
+    Modal->SetBrushColor(bHome ? FLinearColor::Transparent : FLinearColor(.018f, .027f, .041f, 1));
+    Dimmer->SetVisibility(Screen == EARUIScreen::Game || bHome ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     const bool bSide = Screen == EARUIScreen::Inventory || Screen == EARUIScreen::Shop;
     Dimmer->SetBrushColor(FLinearColor(.003f, .006f, .012f, bSide ? .3f : .7f));
-    FVector2D Size = bLarge ? FVector2D(1060, 640) : bSide ? FVector2D(500, 660) : FVector2D(640, 600);
-    if (Screen == EARUIScreen::MainMenu) Size.Y = 680;
-    if (Screen == EARUIScreen::Camp) Size.Y = 684;
+    FVector2D Size = bSide ? FVector2D(500, 660) : FVector2D(640, 600);
+    if (bHome) Size = HudDesignSize;
+    if (Screen == EARUIScreen::Camp) Size = FVector2D(1060, 684);
+    if (Screen == EARUIScreen::TitleSettings) Size = FVector2D(630, 315);
+    if (Screen == EARUIScreen::TitleGuide) Size = FVector2D(770, 500);
     if (Screen == EARUIScreen::Result) Size.Y = 472;
     if (Screen == EARUIScreen::SaveSlots) Size = FVector2D(1120, 564);
     if (Screen == EARUIScreen::ConfirmDeleteSave) Size = FVector2D(560, 234);
@@ -438,27 +453,9 @@ void UARGameWidget::BuildScreen(EARUIScreen Screen)
         Size.Y = IsValid(OpenBranch->RuinsAltar()) || IsValid(OpenBranch->RuinsTreatment()) ? 684 : 660;
     auto* ModalSlot = Cast<UCanvasPanelSlot>(Modal->Slot);
     ModalSlot->SetPosition(bSide ? FVector2D(758, 30) : (FVector2D(1280, 720) - Size) * .5f); ModalSlot->SetSize(Size);
-    if (Screen == EARUIScreen::MainMenu)
-    {
-        Text(ModalBody, TEXT("ASHEN RIFT"), 42, Gold);
-        Text(ModalBody, TEXT("失 落 边 境"), 28, FLinearColor::White);
-        Text(ModalBody, TEXT("深入地牢，获取战利品；选择撤离，把成长带回营地。"), 17, Muted);
-        Gap(ModalBody, 20);
-        auto* Classes = WidgetTree->ConstructWidget<UHorizontalBox>(); ModalBody->AddChild(Classes);
-        Button(Classes, TEXT("战士"), TEXT("Warrior"), 0, TEXT("ClassWarrior"));
-        Button(Classes, TEXT("法师"), TEXT("Mage"), 0, TEXT("ClassMage"));
-        Text(ModalBody, TEXT(""), 16, Cyan, TEXT("ClassDescription"));
-        Gap(ModalBody, 18);
-        const auto* S = Run();
-        Button(ModalBody, S && S->UsesSaveSlotPicker() ? TEXT("选择存档  ·  开始游戏") : TEXT("进入营地  ·  准备远征"), TEXT("Start"));
-        Text(ModalBody, TEXT(""), 14, Gold, TEXT("ModalNotice"));
-        Text(ModalBody, TEXT("死亡会失去本局物品；仓库中未携带的装备与永久天赋会保留。"), 16, Muted);
-        Text(ModalBody, TEXT("WASD 移动 · 鼠标观察 · 左键攻击 · F 技能 · Q 药水 · Esc 暂停"), 15, Muted);
-        Gap(ModalBody, 16);
-        BuildAudioControls();
-        Button(ModalBody, TEXT("退出游戏"), TEXT("Quit"));
-        Text(ModalBody, TEXT("0.37 课程原型  /  单人地牢探索与撤离"), 13, Muted);
-    }
+    if (bHome) BuildTitleMenu();
+    else if (Screen == EARUIScreen::TitleSettings) BuildTitleSettings();
+    else if (Screen == EARUIScreen::TitleGuide) BuildTitleGuide();
     else if (Screen == EARUIScreen::SaveSlots) BuildSaveSlots();
     else if (Screen == EARUIScreen::ConfirmDeleteSave) BuildDeleteSave();
     else if (Screen == EARUIScreen::Camp)
@@ -621,6 +618,14 @@ void UARGameWidget::ApplyInputMode()
     Controller->bShowMouseCursor = View != EARUIScreen::Game;
     if (View == EARUIScreen::Game)
     { Controller->SetInputMode(FInputModeGameOnly()); UWidgetBlueprintLibrary::SetFocusToGameViewport(); }
+    else if (bMainMenu)
+    {
+        FInputModeUIOnly Mode;
+        Mode.SetWidgetToFocus(TakeWidget());
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Controller->SetInputMode(Mode);
+        SetUserFocus(Controller);
+    }
     else
     {
         FInputModeGameAndUI Mode; Mode.SetWidgetToFocus(TakeWidget()); Mode.SetHideCursorDuringCapture(false); Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -972,7 +977,7 @@ bool UARGameWidget::ExecuteAction(FName Action, int32 Payload)
 {
     auto* P = Player(); auto* S = Run(); if (!P || !S) return false;
     bool Done = false;
-    if (Action == TEXT("Start") && View == EARUIScreen::MainMenu)
+    if ((Action == TEXT("Start") || Action == TEXT("ManageSaves")) && View == EARUIScreen::MainMenu)
     {
         if (S->UsesSaveSlotPicker())
         {
@@ -980,7 +985,17 @@ bool UARGameWidget::ExecuteAction(FName Action, int32 Payload)
             TitleScreen = EARUIScreen::SaveSlots;
             Done = true;
         }
-        else if (S->Profile) { bMainMenu = false; P->bCampOpen = true; Done = true; }
+        else if (Action == TEXT("Start") && S->Profile) { bMainMenu = false; P->bCampOpen = true; Done = true; }
+    }
+    else if ((Action == TEXT("TitleSettings") || Action == TEXT("TitleGuide")) && View == EARUIScreen::MainMenu)
+    {
+        TitleScreen = Action == TEXT("TitleSettings") ? EARUIScreen::TitleSettings : EARUIScreen::TitleGuide;
+        Done = true;
+    }
+    else if (Action == TEXT("TitleBack") && (View == EARUIScreen::TitleSettings || View == EARUIScreen::TitleGuide))
+    {
+        TitleScreen = EARUIScreen::MainMenu;
+        Done = true;
     }
     else if (Action == TEXT("OpenSaveSlot") && View == EARUIScreen::SaveSlots)
     {
@@ -1021,7 +1036,7 @@ bool UARGameWidget::ExecuteAction(FName Action, int32 Payload)
         if (!S->SavePlayTime()) P->ShowNotice(S->LastError);
         else Done = OpenMainMenu();
     }
-    else if ((Action == TEXT("Warrior") || Action == TEXT("Mage")) && (View == EARUIScreen::MainMenu || View == EARUIScreen::Camp))
+    else if ((Action == TEXT("Warrior") || Action == TEXT("Mage")) && View == EARUIScreen::Camp)
         Done = P->SelectClass(Action == TEXT("Mage") ? EARPlayerClass::Mage : EARPlayerClass::Warrior);
     else if ((Action == TEXT("Deploy") || Action == TEXT("DeploySecond") || Action == TEXT("DeployThird") ||
         Action == TEXT("DeployRandom") || Action == TEXT("DeployRuins")) && View == EARUIScreen::Camp)
@@ -1114,7 +1129,7 @@ bool UARGameWidget::ExecuteAction(FName Action, int32 Payload)
         else P->ShowNotice(S->LastError);
     }
     else if (Action == TEXT("Resume") && View == EARUIScreen::Pause) { TogglePause(); return true; }
-    else if (Action == TEXT("Sound") && (View == EARUIScreen::MainMenu || View == EARUIScreen::Pause))
+    else if (Action == TEXT("Sound") && (View == EARUIScreen::TitleSettings || View == EARUIScreen::Pause))
     { if (auto* Audio = UARFeedbackSubsystem::Get(this)) { Audio->SetSoundEnabled(!Audio->bSoundEnabled); Done = true; } }
     else if (Action == TEXT("Quit") && (View == EARUIScreen::MainMenu || View == EARUIScreen::Pause))
     { UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false); return true; }
@@ -1141,6 +1156,7 @@ FReply UARGameWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent
     if (Key == EKeys::Escape)
     {
         if (View == EARUIScreen::Pause) ExecuteAction(TEXT("Resume"));
+        else if (View == EARUIScreen::TitleSettings || View == EARUIScreen::TitleGuide) ExecuteAction(TEXT("TitleBack"));
         else if (View == EARUIScreen::SaveSlots || View == EARUIScreen::ConfirmDeleteSave) ExecuteAction(TEXT("SaveBack"));
         else if (View == EARUIScreen::Camp || View == EARUIScreen::Shop || View == EARUIScreen::Inventory ||
             View == EARUIScreen::Routes || View == EARUIScreen::BranchMap) ExecuteAction(TEXT("Close"));
@@ -1160,7 +1176,10 @@ FReply UARGameWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent
     if (View == EARUIScreen::MainMenu)
     {
         if (Key == EKeys::Enter) ExecuteAction(TEXT("Start"));
-        if (Key == EKeys::One) ExecuteAction(TEXT("Warrior")); if (Key == EKeys::Two) ExecuteAction(TEXT("Mage"));
+        else if (Key == EKeys::S) ExecuteAction(TEXT("ManageSaves"));
+        else if (Key == EKeys::O) ExecuteAction(TEXT("TitleSettings"));
+        else if (Key == EKeys::G) ExecuteAction(TEXT("TitleGuide"));
+        else return Super::NativeOnKeyDown(Geometry, Event);
         return FReply::Handled();
     }
     if (View == EARUIScreen::Pause) return FReply::Handled();

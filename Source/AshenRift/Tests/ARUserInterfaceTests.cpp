@@ -84,7 +84,7 @@ public:
             Capture(TEXT("M6_MainMenu.png")); Stage = 1; return false;
         case 1:
         {
-            if (!Click(UI, TEXT("Mage")) || !Click(UI, TEXT("Start"))) return true;
+            if (!Click(UI, TEXT("Start")) || !Click(UI, TEXT("Mage"))) return true;
             Test->TestTrue(TEXT("Real button delegates select mage and open camp"), P->SelectedClass == EARPlayerClass::Mage && UI->CurrentScreen() == EARUIScreen::Camp);
             Test->TestFalse(TEXT("Wrong-screen purchase is rejected"), UI->ExecuteAction(TEXT("BuyPower")));
             Test->TestFalse(TEXT("Unowned loadout rejected through UI"), UI->ExecuteAction(TEXT("PreparePlus"), 1));

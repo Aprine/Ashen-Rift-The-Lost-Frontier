@@ -100,13 +100,15 @@ public:
                 Test->TestTrue(TEXT("Combat clips are real additive skeletal sequences"), Animation && Animation->IsValidAdditive() && Animation->GetSkeleton() && Animation->GetRawNumberOfFrames() == 25);
             }
             UI->OpenMainMenu();
-            Test->TestTrue(TEXT("Sound button is present in main menu"), UI->FindAction(TEXT("Sound")) != nullptr);
+            Test->TestTrue(TEXT("Sound button is present in title settings"),
+                UI->ExecuteAction(TEXT("TitleSettings")) && UI->FindAction(TEXT("Sound")) != nullptr);
             UI->ExecuteAction(TEXT("Sound"));
             Test->TestFalse(TEXT("Sound button disables effects"), Audio->bSoundEnabled);
             Test->TestFalse(TEXT("Muted audio refuses playback"), Audio->PlayCue(EARFeedbackCue::Hit, FVector::ZeroVector));
             UI->ExecuteAction(TEXT("Sound"));
             Test->TestTrue(TEXT("Sound can be re-enabled"), Audio->bSoundEnabled);
-            UI->ExecuteAction(TEXT("Start")); UI->ExecuteAction(TEXT("Deploy")); Mode->ClearRunActors();
+            UI->ExecuteAction(TEXT("TitleBack")); UI->ExecuteAction(TEXT("Start"));
+            UI->ExecuteAction(TEXT("Deploy")); Mode->ClearRunActors();
             P->SetActorLocation(FVector(7000, 0, 100));
             if (bPreview)
             {

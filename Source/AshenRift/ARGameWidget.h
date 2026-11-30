@@ -11,6 +11,8 @@ class UTextBlock;
 class UBorder;
 class UProgressBar;
 class UPanelWidget;
+class UOverlay;
+class UImage;
 class AARPlayerCharacter;
 class AARExpeditionRouteBoard;
 class AARExpeditionBranchWing;
@@ -29,7 +31,7 @@ public:
 };
 
 UENUM(BlueprintType)
-enum class EARUIScreen : uint8 { Game, MainMenu, Pause, Camp, Inventory, Shop, Result, Routes, BranchMap, SaveSlots, ConfirmDeleteSave };
+enum class EARUIScreen : uint8 { Game, MainMenu, Pause, Camp, Inventory, Shop, Result, Routes, BranchMap, SaveSlots, ConfirmDeleteSave, TitleSettings, TitleGuide };
 
 UCLASS(Blueprintable)
 class ASHENRIFT_API UARGameWidget : public UUserWidget
@@ -65,6 +67,8 @@ private:
     UPROPERTY() UBorder* PromptPanel = nullptr;
     UPROPERTY() UBorder* FooterPanel = nullptr;
     UPROPERTY() UBorder* Dimmer = nullptr;
+    UPROPERTY() UBorder* TitleBackdrop = nullptr;
+    UPROPERTY() UImage* TitleArt = nullptr;
     UPROPERTY() UProgressBar* HealthBar = nullptr;
     UPROPERTY() UProgressBar* ManaBar = nullptr;
     UPROPERTY() UProgressBar* BossBar = nullptr;
@@ -78,6 +82,7 @@ private:
     bool bBuilt = false;
     bool bMainMenu = true;
     bool bPaused = false;
+    bool bTitleArtLoaded = false;
     TWeakObjectPtr<AARExpeditionRouteBoard> OpenBoard;
     TWeakObjectPtr<AARExpeditionBranchWing> OpenBranch;
     EARExpeditionRoute TrackedRoute{};
@@ -86,6 +91,11 @@ private:
     FString RouteGuidance;
     float NextRouteUpdate = 0.f;
     void BuildRoot();
+    void BuildTitleBackdrop(UOverlay* Root);
+    void SetTitleBackdropVisible(bool bVisible);
+    void BuildTitleMenu();
+    void BuildTitleSettings();
+    void BuildTitleGuide();
     void BuildBranchMap();
     void BuildSaveSlots();
     void BuildDeleteSave();

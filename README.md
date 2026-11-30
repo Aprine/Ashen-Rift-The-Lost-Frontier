@@ -4,11 +4,11 @@ English | [简体中文](README.zh-CN.md)
 
 A single-player action RPG prototype built with **Unreal Engine 4.27.2, C++ and Blueprints**. Explore dungeons, collect loot, buy supplies, and choose between extracting safely or pushing deeper for greater rewards and permanent progression.
 
-**Version:** 0.37 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
+**Version:** 0.38 · **Platform:** Windows · **Interface:** Chinese · **Status:** Playable prototype with branching Random Ruins, three difficulty tiers and two extraction routes
 
 [Changelog](CHANGELOG.md) · [Development notes](#development-notes)
 
-![The castle, market and streets of Kuangxin's town](Docs/Images/town-castle-and-market.png)
+![The single-player title screen set against the ruined frontier fortress](Docs/Images/title-menu-038.png)
 
 ## The central decision
 
@@ -38,16 +38,18 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 - **Persistent progression:** shared Vitality and Might talents, item storage and camp loadout preparation. The game keeps the previous valid profile and loads it if the main file is missing or unreadable.
 - **Three local save slots:** each slot shows elapsed play time, its latest save and unlocked tier. New games have their own stash, currencies and talents. The original single save appears in slot 1.
 - **Town supplies:** spend banked gold on healing potions, the current class's basic weapon or leather armor. Purchases go into the stash. Use **+** to prepare supplies for the next expedition.
-- **Clickable Chinese UI:** main menu, camp, inventory, trader, pause and settlement screens, with keyboard shortcuts retained.
+- **Single-player title screen:** original fortress artwork, save management, an expedition guide and a separate settings page. Camp, inventory, trader, pause and settlement use the Chinese interface and retain keyboard shortcuts.
 - **Enemy appearances:** the KayKit Raider carries a bone axe, the Hexer carries a staff, and the Sentinel carries a sword and shield. The Ashen Warden has a dark hood, a crown, glowing eyes and a larger axe.
 - **Combat feedback:** player attacks and spells resolve at set points in their animations. Raiders, Hexers, Sentinels and the Warden have distinct attacks and fall animations, supported by hit flashes, damage numbers, camera feedback and fourteen synthesised sounds.
-- **Audio atmosphere:** the town and dungeon use distinct original stereo loops. Ambience drops during extraction. The main and pause menus save separate volume levels for ambience and for combat and interface sounds.
+- **Audio atmosphere:** the town and dungeon use distinct original stereo loops. Ambience drops during extraction. Title settings and the pause menu save separate volume levels for ambience and for combat and interface sounds.
 - **Ashen Warden score:** an original 24-second battle theme fades in while the Warden engages the player. The theme and room ambience dip beneath his three attack warnings. The theme follows the ambience slider.
 - **Mage spell effects:** Cyan basic bolts use a short trail and contact flash. Arcane Burst uses a violet charging sigil, twin projectile trails and an expanding ring on impact.
 - **Hexer attack warning:** Amber floor chevrons mark the locked direction and stop at cover. An orange, pointed bolt with a short trail distinguishes the Hexer's shot from the Mage's spells.
 - **Ember Altar warning:** A red toothed rim marks the full danger area, a separate inner ring fills during the countdown, and the HUD shows which side of the rim the player is on.
 - **Warden attack warnings:** a red circle for the ground slam, a wide gold sector for the sweep, and a narrow violet sector for the punch. The boss bar shows time to impact and tells you when you have moved outside the ground marking.
 - **Directional dodge:** either class can evade on the ground, briefly avoid damage and cancel an attack before it hits. The HUD shows dodge availability and cooldown.
+
+![The castle, market and streets of Kuangxin's town](Docs/Images/town-castle-and-market.png)
 
 ![The Warrior in Dungeon 1, with the shop counter and the blue extraction portal through the right doorway](Docs/Images/dungeon-1-trader-and-extraction.png)
 
@@ -96,7 +98,7 @@ $ueRoot = 'D:\Epic Games\UE_4.27'
 
 The default map is `/Game/AshenRift/Maps/Map_Hub`. Open the project in UE 4.27.2 to edit it, or use the standalone script above for cross-map gameplay. Pass `-Classic` to the play script to start `/Game/AshenRift/Maps/L_FrontierDungeon`. The earlier greybox remains available at `/Game/AshenRift/Maps/L_RandomDungeon`.
 
-Choose a class and a save slot from the main menu to enter town. Press **B** near the spawn to reopen the preparation panel. Select an unlocked difficulty tier and click **随机遗迹** (Random Ruins) to start a generated run. Press **M** to see the full layout and select a room to track on the HUD. Choose **随机出征** (Random Expedition) or press **E** to draw an authored dungeon. The three named dungeon buttons launch practice runs.
+From the title, choose **单人游戏** (Single Player) and select a save slot. Choose a class in the camp preparation panel. Press **B** near the spawn to reopen the panel. Select an unlocked difficulty tier and click **随机遗迹** (Random Ruins) to start a generated run. Press **M** to see the full layout and select a room to track on the HUD. Choose **随机出征** (Random Expedition) or press **E** to draw an authored dungeon. The three named dungeon buttons launch practice runs.
 
 Switch between the Warrior and Mage in town to see each model. In a dungeon, use the left mouse button or **F** to start an attack. Taking a hit can interrupt the player before their strike or spell lands.
 
@@ -145,7 +147,7 @@ The play script uses your local Unreal installation. The Development game execut
 | Buy a potion / damage upgrade | 1 / 2, while trading |
 | Return to camp or retry a pending save | R, on the result screen |
 | Close a panel, or pause / resume | Esc |
-| Adjust audio or mute all sound | Sliders and master toggle in the main or pause menu |
+| Adjust audio or mute all sound | Sliders and master toggle in title settings or the pause menu |
 
 Combat continues while the inventory, trader, route board or branch map is open. Opening a panel displays the cursor and blocks movement, camera and attack input. The dedicated pause menu freezes the game world, cooldowns and extraction progress.
 
@@ -204,6 +206,7 @@ Detailed notes are currently written in Chinese. Older entries describe historic
 
 | Topic | Documentation |
 |---|---|
+| Version 0.38 single-player title screen | [Title, settings and expedition guide](Docs/43_Title_Menu.md) |
 | Version 0.37 first return to camp | [From settlement to the next expedition](Docs/42_First_Return_Guide.md) |
 | Version 0.36 local save slots | [Save selection and compatibility](Docs/41_Save_Slots.md) |
 | Version 0.35 Ashen Warden battle theme | [Boss score and warning mix](Docs/40_Warden_Battle_Audio.md) |
