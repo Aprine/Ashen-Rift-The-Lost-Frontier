@@ -33,7 +33,7 @@
 双职业闪避测试从主城进入种子 9 的随机遗迹，依次检查三招真实起手、地面网格与命中边界、预警进度及命中后的清理。另验证了站在横扫范围内会受到伤害，以及守望者死亡时预警会立即消失。16 项回归全部通过。
 
 ```powershell
-$editor = 'D:/Epic Games/UE_4.27/Engine/Binaries/Win64/UE4Editor-Cmd.exe'
+$editor = '<UE_4.27>/Engine/Binaries/Win64/UE4Editor-Cmd.exe'
 & $editor "$PWD/AshenRift.uproject" /Game/AshenRift/Maps/Map_Hub -game -ARTestProfile -ARExpeditionSeed=9 -ARCaptureWarden -windowed -ForceRes -ResX=1920 -ResY=1080 -unattended '-ExecCmds=t.MaxFPS 60,Automation RunTests AshenRift.Integration.Dodge' '-TestExit=Automation Test Queue Empty'
 ```
 

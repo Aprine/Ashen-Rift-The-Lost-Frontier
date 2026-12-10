@@ -9,6 +9,7 @@ Version entries describe the implemented prototype and its recorded validation. 
 - Added UE 4.27.2 auto-detection (`Resolve-UE4Root`) to `Tools/BuildProject.ps1`, `Tools/PlayPrototype.ps1`, `Tools/TestPrototype.ps1` and `Tools/CompareRuins.ps1` so `-EngineRoot` is optional.
 - Removed machine-specific VS 2019 / Windows SDK pins from `Source/AshenRift.Target.cs` and `Source/AshenRiftEditor.Target.cs`, and removed the project-local `[InstalledDerivedDataBackendGraph]` override from `Config/DefaultEngine.ini`.
 - Replaced hardcoded local developer paths in `Docs/04_CPP_Blueprint_Integration.md` with generic placeholders and updated both README launch examples.
+- Aligned `README.md` and `README.zh-CN.md` with the unpinned build targets and prebuilt submission archive workflow, replaced remaining local engine paths in `Data/AudioSource/README.md` and `Docs/27_Warden_Telegraphs.md`, and recorded v0.47 regression validation in `CHANGELOG.md`.
 
 ### Screenshot repairs
 
@@ -32,6 +33,10 @@ Version entries describe the implemented prototype and its recorded validation. 
 
 - Integrated manually placed invisible collision barriers in Dungeons 1–3 and the Warden arena to block falls into the void.
 - Integrated surrounding geometry and lighting edits and four additional trees in town.
+
+### Validation
+
+- Passed all 29 Core and Integration automated regressions via `Tools/TestPrototype.ps1` (plus `AshenRift.Balance.Ruins`, 30/30 passing with 0 failures) after the v0.47 map updates.
 
 ## 0.46 — 2026-12-01
 

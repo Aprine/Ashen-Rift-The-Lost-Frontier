@@ -63,7 +63,7 @@
 
 ## 环境要求
 
-当前 Windows 构建目标明确指定以下工具链：
+本项目已在以下 Windows 工具链环境下完成构建与验证（构建目标文件未写死本机 Visual Studio 或 SDK 版本）：
 
 | 组件 | 版本 |
 |---|---|
@@ -76,6 +76,8 @@
 项目为编辑器资产生成工具启用了 Python Script Plugin 和 Editor Scripting Utilities。游戏运行不需要单独安装 Python。
 
 ## 构建与游玩
+
+> **预编译编辑器模块（课程提交包）：** 如果目录中已包含 `Binaries/Win64/UE4Editor-AshenRift.dll`（例如课程提交的 `.zip` 压缩包），无需安装 Visual Studio，可直接双击打开 `AshenRift.uproject` 并在 `Map_Hub` 点击 **Play** 游玩，或直接运行 `.\Tools\PlayPrototype.ps1`。仅在从 GitHub 克隆源码或修改 C++ 重新编译时才需要运行 `.\Tools\BuildProject.ps1`。
 
 克隆项目，然后在包含 `AshenRift.uproject` 的项目根目录打开 PowerShell：
 

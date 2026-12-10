@@ -63,7 +63,7 @@ Town preparation → Random Expedition, Random Ruins or practice dungeon → Exp
 
 ## Requirements
 
-The current Windows build targets explicitly select the following toolchain:
+The project has been built and verified with the following Windows toolchain (the build target files do not pin a machine-specific Visual Studio or SDK version):
 
 | Component | Version |
 |---|---|
@@ -76,6 +76,8 @@ The current Windows build targets explicitly select the following toolchain:
 Python Script Plugin and Editor Scripting Utilities are enabled for editor asset-generation tools. Gameplay does not require a separate Python installation.
 
 ## Build and play
+
+> **Prebuilt Editor Module (Submission Archive):** If `Binaries/Win64/UE4Editor-AshenRift.dll` is already included (as in the course submission `.zip`), double-click `AshenRift.uproject` and press **Play** in `Map_Hub`, or run `.\Tools\PlayPrototype.ps1` directly without installing Visual Studio. Only run `.\Tools\BuildProject.ps1` when cloning from GitHub or rebuilding C++ from source.
 
 Clone the project and open PowerShell in its root directory, which contains `AshenRift.uproject`:
 
