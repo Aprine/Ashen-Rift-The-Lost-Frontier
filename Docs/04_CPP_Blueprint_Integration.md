@@ -24,7 +24,7 @@ UE4.27 官方默认工具链为 Visual Studio 2019。安装或使用含 MSVC v14
 在 PowerShell 中运行：
 
 ```powershell
-& 'D:\Epic Games\UE_4.27\Engine\Build\BatchFiles\Build.bat' AshenRiftEditor Win64 Development 'C:\Users\Administrator\Desktop\4900PJ\AshenRift\AshenRift.uproject' -WaitMutex -NoHotReloadFromIDE
+& '<UE_4.27>\Engine\Build\BatchFiles\Build.bat' AshenRiftEditor Win64 Development '<PathToProject>\AshenRift\AshenRift.uproject' -WaitMutex -NoHotReloadFromIDE
 ```
 
 编译成功后打开 uproject。修改头文件、UPROPERTY 或 UFUNCTION 后，建议退出编辑器重新编译，避免热重载对象混用。

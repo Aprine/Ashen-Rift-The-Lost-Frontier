@@ -4,6 +4,12 @@ Version entries describe the implemented prototype and its recorded validation. 
 
 ## Unreleased
 
+### Portability and tooling
+
+- Added UE 4.27.2 auto-detection (`Resolve-UE4Root`) to `Tools/BuildProject.ps1`, `Tools/PlayPrototype.ps1`, `Tools/TestPrototype.ps1` and `Tools/CompareRuins.ps1` so `-EngineRoot` is optional.
+- Removed machine-specific VS 2019 / Windows SDK pins from `Source/AshenRift.Target.cs` and `Source/AshenRiftEditor.Target.cs`, and removed the project-local `[InstalledDerivedDataBackendGraph]` override from `Config/DefaultEngine.ini`.
+- Replaced hardcoded local developer paths in `Docs/04_CPP_Blueprint_Integration.md` with generic placeholders and updated both README launch examples.
+
 ### Screenshot repairs
 
 - Replaced eleven documentation PNGs with opaque copies of their original Unreal Engine frames. The full scene is visible on GitHub, including the Classic camp and dungeon, the Ember Altar warning and the infirmary treatment table. All screenshot paths and original RGB values are preserved.
@@ -12,7 +18,7 @@ Version entries describe the implemented prototype and its recorded validation. 
 
 - Recorded the requirement to publish each completed project update and its changelog together on GitHub and verify the remote result.
 
-- Aligned the Chinese README with the English README as complete translations, including matching sections, tables, code examples, screenshots and links; recorded the bilingual parity requirement in `AGENTS.md`.
+- Aligned the Chinese README with the English README as complete translations, including matching sections, tables, code examples, screenshots and links.
 - Added combat and camp screenshots with Chinese captions to `README.zh-CN.md`.
 - Added an English GitHub README and preserved the Chinese instructions as `README.zh-CN.md`.
 - Added repository screenshots under `Docs/Images` so they are available without the ignored `Saved` directory.

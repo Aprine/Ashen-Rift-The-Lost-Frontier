@@ -1,5 +1,5 @@
 param(
-    [string]$EngineRoot = 'D:\Epic Games\UE_4.27',
+    [string]$EngineRoot = '',
     [int]$Seed = 9,
     [ValidateSet(1, 2, 3)][int[]]$Tier = @(1, 2, 3),
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Label = 'current',
@@ -11,14 +11,39 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+function Resolve-UE4Root {
+    param([string]$RequestedRoot)
+    if (-not [string]::IsNullOrWhiteSpace($RequestedRoot)) { return $RequestedRoot }
+    $regPath = 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\4.27'
+    if (Test-Path -LiteralPath $regPath) {
+        $installed = (Get-ItemProperty -LiteralPath $regPath -ErrorAction SilentlyContinue).InstalledDirectory
+        if (-not [string]::IsNullOrWhiteSpace($installed) -and (Test-Path -LiteralPath $installed)) {
+            return $installed
+        }
+    }
+    $candidates = @(
+        'C:\Program Files\Epic Games\UE_4.27',
+        'D:\Epic Games\UE_4.27',
+        'E:\Epic Games\UE_4.27',
+        'D:\Program Files\Epic Games\UE_4.27'
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath (Join-Path $candidate 'Engine\Binaries\Win64\UE4Editor-Cmd.exe')) {
+            return $candidate
+        }
+    }
+    throw 'Unreal Engine 4.27.2 not found automatically. Pass -EngineRoot "<path_to_UE_4.27>".'
+}
 if ($HoldPotionsForTreatment -and !$TreatmentComparison) {
     throw '-HoldPotionsForTreatment requires -TreatmentComparison.'
 }
 if (@($AltarComparison, $TreatmentComparison, $WardenComparison).Where({ $_.IsPresent }).Count -gt 1) {
     throw 'Choose one comparison mode per run.'
 }
+$EngineRoot = Resolve-UE4Root -RequestedRoot $EngineRoot
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UE4Editor-Cmd.exe'
+if (-not (Test-Path -LiteralPath $editor)) { throw "UE4 editor commandlet not found: $editor" }
 $project = Join-Path $projectRoot 'AshenRift.uproject'
 $outputDir = Join-Path $projectRoot "Saved\RuinsBalance_$Label"
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null

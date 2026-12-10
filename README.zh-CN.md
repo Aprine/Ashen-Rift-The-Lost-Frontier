@@ -84,16 +84,14 @@ git clone https://github.com/Aprine/Ashen-Rift-The-Lost-Frontier.git
 cd Ashen-Rift-The-Lost-Frontier
 ```
 
-将 `$ueRoot` 设置为本机的 **Unreal Engine 4.27.2 安装目录**；下面的示例使用脚本的默认路径。
+辅助脚本（`BuildProject.ps1`、`PlayPrototype.ps1`、`TestPrototype.ps1` 和 `CompareRuins.ps1`）会自动通过注册表和常见安装目录探测 Unreal Engine 4.27.2。仅当引擎安装在自定义目录时，才需要传入 `-EngineRoot "<UE_4.27_路径>"`。
 
 ```powershell
-$ueRoot = 'D:\Epic Games\UE_4.27'
-
 # 编译编辑器模块。
-.\Tools\BuildProject.ps1 -EngineRoot $ueRoot
+.\Tools\BuildProject.ps1
 
 # 使用已安装的引擎启动独立试玩窗口。
-.\Tools\PlayPrototype.ps1 -EngineRoot $ueRoot
+.\Tools\PlayPrototype.ps1
 ```
 
 默认地图为 `/Game/AshenRift/Maps/Map_Hub`。可以在 UE 4.27.2 中打开项目编辑地图，或使用上面的独立试玩脚本体验跨地图流程。试玩脚本加上 `-Classic` 可启动 `/Game/AshenRift/Maps/L_FrontierDungeon`。早期灰盒地图仍可从 `/Game/AshenRift/Maps/L_RandomDungeon` 打开。
@@ -129,7 +127,7 @@ $ueRoot = 'D:\Epic Games\UE_4.27'
 编译 Development 游戏目标：
 
 ```powershell
-.\Tools\BuildProject.ps1 -EngineRoot $ueRoot -Game
+.\Tools\BuildProject.ps1 -Game
 ```
 
 试玩脚本使用本机安装的 Unreal Engine。Development 游戏可执行文件属于未烘焙构建；可分发的 Windows 打包版本尚未完成验证。
@@ -185,7 +183,7 @@ Esc 可能会停止编辑器内的试玩。请在独立游戏中测试暂停菜�
 编译编辑器模块后，运行现有测试套件：
 
 ```powershell
-.\Tools\TestPrototype.ps1 -EngineRoot $ueRoot
+.\Tools\TestPrototype.ps1
 ```
 
 脚本会检查新生成的报告及断言结果。集成测试使用独立存档。日志和报告生成在 `Saved/` 中，该目录不纳入版本控制。
@@ -214,7 +212,7 @@ Docs/Images/         本 README 使用的截图
 
 ## 开发记录
 
-每次版本更新都必须同步维护[英文 README](README.md)、[中文版 README](README.zh-CN.md)和[更新日志](CHANGELOG.md)。项目维护规则记录在 [AGENTS.md](AGENTS.md) 中。
+每次版本更新都必须同步维护[英文 README](README.md)、[中文版 README](README.zh-CN.md)和[更新日志](CHANGELOG.md)。
 
 详细记录目前使用中文编写。较早的条目描述历史版本；查询当前行为时，请使用适用的最新条目。
 

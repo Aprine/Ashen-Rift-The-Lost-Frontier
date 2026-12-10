@@ -84,16 +84,14 @@ git clone https://github.com/Aprine/Ashen-Rift-The-Lost-Frontier.git
 cd Ashen-Rift-The-Lost-Frontier
 ```
 
-Set `$ueRoot` to your **Unreal Engine 4.27.2 installation directory**; the example uses the scripts' default path.
+The helper scripts (`BuildProject.ps1`, `PlayPrototype.ps1`, `TestPrototype.ps1` and `CompareRuins.ps1`) auto-detect Unreal Engine 4.27.2 from the registry and common install folders. Pass `-EngineRoot "<path_to_UE_4.27>"` only if your engine is in a custom directory.
 
 ```powershell
-$ueRoot = 'D:\Epic Games\UE_4.27'
-
 # Build the editor module.
-.\Tools\BuildProject.ps1 -EngineRoot $ueRoot
+.\Tools\BuildProject.ps1
 
 # Launch a standalone play window using the installed engine.
-.\Tools\PlayPrototype.ps1 -EngineRoot $ueRoot
+.\Tools\PlayPrototype.ps1
 ```
 
 The default map is `/Game/AshenRift/Maps/Map_Hub`. Open the project in UE 4.27.2 to edit it, or use the standalone script above for cross-map gameplay. Pass `-Classic` to the play script to start `/Game/AshenRift/Maps/L_FrontierDungeon`. The earlier greybox remains available at `/Game/AshenRift/Maps/L_RandomDungeon`.
@@ -129,7 +127,7 @@ The storeroom connects the elite room to either the merchant room or the exit. D
 To compile the Development game target:
 
 ```powershell
-.\Tools\BuildProject.ps1 -EngineRoot $ueRoot -Game
+.\Tools\BuildProject.ps1 -Game
 ```
 
 The play script uses your local Unreal installation. The Development game executable is an uncooked build; a distributable Windows package has not yet been validated.
@@ -185,7 +183,7 @@ The suite covers health, inventory, room seeds, progression, navigation, camp, U
 Run the existing suite after building the editor module:
 
 ```powershell
-.\Tools\TestPrototype.ps1 -EngineRoot $ueRoot
+.\Tools\TestPrototype.ps1
 ```
 
 The script checks fresh reports and assertion results. Integration tests use isolated save profiles. Logs and reports are generated under `Saved/`, which is excluded from version control.
@@ -214,7 +212,7 @@ Edit or rename Unreal assets through the editor's Content Browser and fix redire
 
 ## Development notes
 
-Every version update must keep the [English README](README.md), [Chinese README](README.zh-CN.md) and [changelog](CHANGELOG.md) in sync. Project maintenance instructions are recorded in [AGENTS.md](AGENTS.md).
+Every version update must keep the [English README](README.md), [Chinese README](README.zh-CN.md) and [changelog](CHANGELOG.md) in sync.
 
 Detailed notes are currently written in Chinese. Older entries describe historical versions; use the newest applicable entry for current behaviour.
 
